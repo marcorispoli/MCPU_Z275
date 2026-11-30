@@ -26,8 +26,16 @@ bool CanOpenMotor::activateManualService(bool increase) {
 
     command_id = 0;
 
-    if(increase) command_target = 0x7FFFFFFF;
-    else command_target = 0x80000000;
+    if (reverse_direction) {
+        if (!increase) command_target = 0x7FFFFFFF;
+        else command_target = 0x80000000;
+
+    }
+    else {
+        if (increase) command_target = 0x7FFFFFFF;
+        else command_target = 0x80000000;
+
+    }
     
     command_speed = System::Convert::ToInt16(MotorConfig::Configuration->getParam(config_param)[MotorConfig::PARAM_MANUAL_SPEED])/2;
     command_acc = System::Convert::ToInt16(MotorConfig::Configuration->getParam(config_param)[MotorConfig::PARAM_MANUAL_ACC]);
@@ -460,8 +468,21 @@ void CanOpenMotor::manageManualPositioning(void) {
             termination_code = MotorCompletedCodes::ERROR_INTERNAL_FAULT;
             break;
         }
-       
-        if (((statw & 0x1400) == 0x1400) || (encoder_uposition == command_target) || (termination_condition == MotorCompletedCodes::COMMAND_MANUAL_TERMINATION)) {
+
+        if ((statw & 0x1400) == 0x1400) {
+            LogClass::logInFile("MANUAL POSITIONING COMPLETED: statw ");
+        }
+
+        if (encoder_uposition == command_target) {
+            LogClass::logInFile("MANUAL POSITIONING COMPLETED: encoder  ");
+        }
+
+        if (termination_condition == MotorCompletedCodes::COMMAND_MANUAL_TERMINATION) {
+            LogClass::logInFile("MANUAL POSITIONING COMPLETED: termcond  ");
+        }
+
+//        if (((statw & 0x1400) == 0x1400) || (encoder_uposition == command_target) || (termination_condition == MotorCompletedCodes::COMMAND_MANUAL_TERMINATION)) {
+          if ((encoder_uposition == command_target) || (termination_condition == MotorCompletedCodes::COMMAND_MANUAL_TERMINATION)) {
 
             LogClass::logInFile("Motor Device <" + System::Convert::ToString(device_id) + ">: MANUAL POSITIONING COMPLETED ");
             termination_code = MotorCompletedCodes::COMMAND_SUCCESS;

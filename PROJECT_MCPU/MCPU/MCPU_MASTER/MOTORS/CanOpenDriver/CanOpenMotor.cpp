@@ -810,13 +810,21 @@ bool CanOpenMotor::initializeObjectDictionary(void) {
     while (!blocking_writeOD(OD_6067_00, 10)) ;	// Window
     while (!blocking_writeOD(OD_6068_00, 100)) ;	// Time
 
-    // Position Range Limit
-    while (!blocking_writeOD(OD_607B_01, convert_Absolute_User_To_Encoder(min_position - 10))); 	// Min Position Range Limit
-    while (!blocking_writeOD(OD_607B_02, convert_Absolute_User_To_Encoder(max_position + 10)));	// Max Position Range Limit
+    // Position Range Limit: impostati a zero per disabilitarli
+    while (!blocking_writeOD(OD_607B_01, convert_Absolute_User_To_Encoder(0))); 	// Min Position Range Limit
+    while (!blocking_writeOD(OD_607B_02, convert_Absolute_User_To_Encoder(0)));	// Max Position Range Limit
 
-    // Software Position Limit
-    while (!blocking_writeOD(OD_607D_01, convert_Absolute_User_To_Encoder(min_position))); 	// Min Position Limit
-    while (!blocking_writeOD(OD_607D_02, convert_Absolute_User_To_Encoder(max_position)));	    // Max Position Limit
+    // Software Position Limit Max e Min
+    // ATTENZIONE!!!!!! Se la modalità Reverse è attiva minimo e massimo devono essere invertiti
+    if (reverse_direction) {
+        while (!blocking_writeOD(OD_607D_01, convert_User_To_Encoder(max_position))); 	// Min Position Limit
+        while (!blocking_writeOD(OD_607D_02, convert_User_To_Encoder(min_position)));	 // Max Position Limit
+
+    }
+    else {
+        while (!blocking_writeOD(OD_607D_01, convert_User_To_Encoder(min_position))); 	// Min Position Limit
+        while (!blocking_writeOD(OD_607D_02, convert_User_To_Encoder(max_position)));	    // Max Position Limit
+    }
 
     // Polarity
     while (!blocking_writeOD(OD_607E_00, 0)) ;	// b7:1-> inverse rotation

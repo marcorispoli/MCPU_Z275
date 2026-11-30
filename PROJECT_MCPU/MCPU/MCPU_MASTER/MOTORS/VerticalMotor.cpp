@@ -6,24 +6,24 @@
 
 
 
-#define ROT_PER_MM ((double) 1/ (double) 0.714 ) //!< Defines the position user units in mm
+#define ROT_PER_MM ((double) 1/ (double) 2.044 ) //!< Defines the position user units in mm
 
 #define LIMIT_INPUT_MASK(x) (x & PD4_MOTOR_DI1) //!< Sets the limit photocell switch input
 #define UP_LIMIT_INPUT_MASK(x) !(x & PD4_MOTOR_DI1) //!< Sets the limit photocell switch input
 #define DOWN_LIMIT_INPUT_MASK(x) !(x & PD4_MOTOR_DI4) //!< Sets the limit photocell switch input
 #define ZERO_INPUT_MASK(x) !(x & PD4_MOTOR_DI3) //!< Sets the Zero photocell switch input
 
-#define MAX_POSITION 634    //!< Defines the Maximum software position respect the zero setting point
+#define MAX_POSITION 910    //!< Defines the Maximum software position respect the zero setting point
 #define MIN_POSITION 0   //!< Defines the Minimum software position respect the zero setting point
-#define ABSOLUTE_MAX_POSITION (MAX_POSITION+50)     //!< Defines the Absolute Maximum mechanical position (invalid the zero position at the restart)
-#define ABSOLUTE_MIN_POSITION (MIN_POSITION-50)    //!< Defines the Absolute Minimum mechanical position (invalid the zero position at the restart)
+//#define ABSOLUTE_MAX_POSITION (0)     //!< Defines the Absolute Maximum mechanical position (invalid the zero position at the restart)
+//#define ABSOLUTE_MIN_POSITION (0)    //!< Defines the Absolute Minimum mechanical position (invalid the zero position at the restart)
 
-//#define HOMING_ON_METHOD 20 //!< Zero setting approaching method starting with the Zero photocell ON
-//#define HOMING_OFF_METHOD 19//!< Zero setting approaching method starting with the Zero photocell OFF
+#define HOMING_ON_METHOD 21 //!< Zero setting approaching method starting with the Zero photocell ON
+#define HOMING_OFF_METHOD 22//!< Zero setting approaching method starting with the Zero photocell OFF
 // Cambiato algoritmo per fermare il motore istantaneamente. Con la versione a ritorno indietro, si va ad oscurare anche la
 // fotocellula di azzeramento.
-#define HOMING_ON_METHOD 19 //!< Zero setting approaching method starting with the Zero photocell ON
-#define HOMING_OFF_METHOD 20//!< Zero setting approaching method starting with the Zero photocell OFF
+//#define HOMING_ON_METHOD 19 //!< Zero setting approaching method starting with the Zero photocell ON
+//#define HOMING_OFF_METHOD 20//!< Zero setting approaching method starting with the Zero photocell OFF
 
 /// <summary>
 /// This function test high and low limit switches.
@@ -41,8 +41,8 @@ void VerticalMotor::testLimitSwitch(void) {
 
     // Not used for prototype
     high_photocell = false;
-//    if (UP_LIMIT_INPUT_MASK(getRxReg()->data)) high_photocell = true;
-//    else high_photocell = false;
+    if (UP_LIMIT_INPUT_MASK(getRxReg()->data)) high_photocell = true;
+    else high_photocell = false;
 
     if (DOWN_LIMIT_INPUT_MASK(getRxReg()->data)) low_photocell = true;
     else low_photocell = false;
@@ -85,9 +85,18 @@ void VerticalMotor::testLimitSwitch(void) {
 #define VERTICAL_OD_CODE 0x0001
 unsigned short VerticalMotor::initializeSpecificObjectDictionaryCallback(void) {
     
+
+    LogClass::logInFile("VERTICAL MOTOR PARAMETER INITIALIZATION --------------------------------------------------------------");
+
+    /*
     // Position Range Limit
     while (!blocking_writeOD(OD_607B_01, convert_Absolute_User_To_Encoder(ABSOLUTE_MIN_POSITION))); // Min Position Range Limit
     while (!blocking_writeOD(OD_607B_02, convert_Absolute_User_To_Encoder(ABSOLUTE_MAX_POSITION)));	// Max Position Range Limit
+    // Software Position Limit
+    while (!blocking_writeOD(OD_607D_01, convert_Absolute_User_To_Encoder(MAX_POSITION))); 	// Min Position Limit
+    while (!blocking_writeOD(OD_607D_02, convert_Absolute_User_To_Encoder(MIN_POSITION)));	    // Max Position Limit
+    */
+
 
     while (!blocking_writeOD(OD_3202_00, 0x41)) ; 	// Motor Drive Submode Select: 6:BLDC 3:CurRed 2:Brake 1:VoS 0: 1=CLOSED_LOOP/O = OPEN_LOOP
 

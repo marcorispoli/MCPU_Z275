@@ -91,7 +91,7 @@
     </Link>
     <PostBuildEvent>
       <Command>xcopy /y "$(ProjectDir)VSCAN\vs_can_api.dll" "$(OutDir)"
-xcopy /y /i "$(ProjectDir)..\..\..\PROJECT_SYM\SYM\x64\Release\SIMULATOR.exe" "$(OutDir)SIMULATOR\"</Command>
+</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -136,7 +136,7 @@ xcopy /y /i "$(ProjectDir)..\..\..\PROJECT_SYM\SYM\x64\Release\SIMULATOR.exe" "$
     </Link>
     <PostBuildEvent>
       <Command>xcopy /y "$(ProjectDir)VSCAN\vs_can_api.dll" "$(OutDir)"
-xcopy /y /i "$(ProjectDir)..\..\..\PROJECT_SYM\SYM\x64\Release\SIMULATOR.exe" "$(OutDir)SIMULATOR\"</Command>
+</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
