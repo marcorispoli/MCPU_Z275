@@ -52,29 +52,98 @@
 /// + Synch mode: the filament will be activated at the target current with external digital hardware line.
 /// 
 /// 
-/// The Module monitors the actual status and possible faults detetcted by the filament board.
+/// The Module monitors the actual status of the PCB336 board and possible detected faults .
 /// 
 /// # Module Initialization Procedure
 /// 
+/// The PCB336 board is capable to auto detect the presence of the X-RAY tubes.
+/// 
+/// The module, after the board initialization, automatically activate the filament detection procedure.
+/// The current detected focuses will be set into the proper filament diagnostic Status register.
+/// See ProtocolStructure::register_index::FILAMENT_DGN_IDX.
+/// 
+/// The Module will compare the detected filaments with the expected filament that should be active
+/// that are set into the Generator.cnf configuration file. 
+/// See the Generator configuration file section for details.
+/// 
+/// In case the detected focuses should not match with the configured focuses a 
+/// System Error Message will be set:
+/// + Notify::messages::ERROR_FILAMENT_MISSING
+/// 
+/// @remark in case the error should be activated, see the Gantry log for filament details.
+/// 
+/// The module implements an internal method to be called by a service module to 
+/// manually activate such detection procedure:
+/// + PCB336::ActivateFilamentDetectionProcedure();
+/// 
+/// @note in case the filaments should be properly detected, the Error condition will be cleared.   
+/// 
+/// See the Service section for details.
+/// 
 /// # Focus Selection Procedure
+/// 
+/// The module after initialization (and auto detection) will select a default focus. 
+/// The default focus is selected based on a dedicated parameter in the Generator.cnf configuration file.
+/// The selected focus will be automatically heated with a default current (usually set to 2A).
+/// 
+/// The module implements an internal method to select a given focus: this method will be used, 
+/// other than this module, by the Exposure Module during the exposure preparation and eventually by any service module.
+/// 
+/// The selection method is the following: PCB336::SelectFilamentProcedure().
+/// 
+/// @remark this is a procedure that will take time to complete. The module using this method 
+/// shall monitor the procedure completion befor to set the target filament current on this focus. 
 /// 
 /// # Target Current Selection
 /// 
-/// # Filament Monitor
+/// The module implements a method to activate a target current on the selected filament.
+/// The target current is used during the exposure sequence to heat the filament at the expected temperature 
+/// to provide the expected anodic current with a given kV applied voltage.
 /// 
+/// To prevent filament damages, the following restrictions applies:
 /// 
+/// + the filament can be activated to a target current only for a limited time. When the time should expire
+/// the filament is returned to the warming safer current.
+/// + A limit value cannot be exceed. The limit is set into the Generator.cnf configuration file 
+/// and it depends by the X-RAY tube performances.
 /// 
+/// The module implements the following method to activate the target current: 
+/// + PCB336:ActivateTargetCurrent();
 /// 
+/// ## Direct Mode
+/// 
+/// The target activation with the "Direct" mode simply set target current 
+/// immediatelly after the setting command is send to the PCB336 board.
+/// 
+/// This command can be used in those case where the activation time 
+/// can be immediate and should not be synchroonized with other events.
+/// 
+/// ## Sync Mode 
+/// 
+/// The target activation with the "Sync" mode provides the requested filament current to the 
+/// PCB336 board. The board will activate the filament only when the synch digital signals 
+/// coing from the PCB349 board will enable it. This feature allows to synchronize the filament 
+/// generation with the generator timings. 
 ///  
 /// 
+/// # Filament Diagnostic Monitoring
 /// 
-/// 
-/// # sections
 /// 
 /// 
 ref class PCB336 : public CanDeviceProtocol
 {
 public:
+
+	/// <summary>
+	/// This is the current selected filament type
+	/// </summary>
+	enum class filament_selection {
+		FILAMENT_AS = 0,		//!< The A Small is selected
+		FILAMENT_AL,			//!< The A Large is selected
+		FILAMENT_BS,			//!< The B Small is selected
+		FILAMENT_BL				//!< The B Large is selected
+	};
+
 	/// <summary>
 	/// This class implement the protocol data structure as described in the protocol specification.
 	/// </summary>
@@ -89,21 +158,12 @@ public:
 			/// </summary>
 			enum class filament_activities {
 				FILSTAT_OFF = 0,		//!< The filament is off
-				FILSTAT_DETECTING,      //!< The filament is detecting the current configuration
-				FILSTAT_WARMING,		//!< The filament is in warming mode
-				FILSTAT_SYNC,			//!< The filament is set in SYNCH mode with the PCB349 board
-				FILSTAT_TARGET          //!< The filament is in target current
+				FILSTAT_SELECTING,      //!< The filament is switching and selcting the focus 
+				FILSTAT_KEEPING,		//!< The filament is in keeping mode
+				FILSTAT_TARGET,         //!< The filament is at the target current (with timeout))  
 			};
 
-			/// <summary>
-			/// This is the current selected filament type
-			/// </summary>
-			enum class selected_filament {
-				FILAMENT_AS = 0,		//!< The A Small is selected
-				FILAMENT_AL,			//!< The A Large is selected
-				FILAMENT_BS,			//!< The B Small is selected
-				FILAMENT_BL				//!< The B Large is selected
-			};
+			
 
 			enum class register_index {
 				SYSTEM_STATUS_IDX = 0,
@@ -117,10 +177,10 @@ public:
 
 
 				activity = (filament_activities)sys->d0;
-				selected = (selected_filament)sys->d1;
+				selected = (filament_selection)sys->d1;
 
 				target_activated = (sys->d2 & 0x1) ? true : false;
-				sync_activated = (sys->d2 & 0x2) ? true : false;
+				synch_mode = (sys->d2 & 0x2) ? true : false;
 				 
 
 				return true;
@@ -135,6 +195,11 @@ public:
 				sys->d0 = (unsigned char)activity;
 				sys->d1 = (unsigned char)selected;
 
+				sys->d2 = 0;
+				if (target_activated) sys->d2 |= 1;
+				if (synch_mode) sys->d2 |= 2;
+
+				sys->d3 = 0;
 
 				// Returns the formatted register
 				return sys;
@@ -193,9 +258,9 @@ public:
 
 			
 			static filament_activities	activity;
-			static selected_filament	selected;
+			static filament_selection	selected;
 			static bool					target_activated;
-			static bool					sync_activated;
+			static bool					synch_mode;
 
 			static unsigned short monitor_ifil;
 			static unsigned short monitor_vfil;
@@ -264,7 +329,7 @@ public:
 				return gcnew CanDeviceCommand((unsigned char)command_index::FILAMENT_OFF, 0, 0, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeSelectFilament(StatusRegister::selected_filament focus) {
+			CanDeviceCommand^ encodeSelectFilament(filament_selection focus) {
 
 				return gcnew CanDeviceCommand((unsigned char)command_index::SELECT_FILAMENT, (BYTE)focus, 0, 0, 0);
 			}
@@ -383,7 +448,7 @@ private:
 		return protocol.status_register.activity;
 	}
 
-	static ProtocolStructure::StatusRegister::selected_filament getFilamentSelected(void) {
+	static filament_selection getFilamentSelected(void) {
 		return protocol.status_register.selected;
 	}
 
@@ -407,5 +472,10 @@ private:
 	static unsigned short getFilBLDetected(void) {
 		return protocol.status_register.filbl_dgn & 0x1;
 	}
+
+	static bool SelectFilamentProcedure(filament_selection focus) { return false; }
+	static bool ActivateFilamentDetectionProcedure(void) {return false;}
+	static bool ActivateTargetCurrent(bool synch_mode) { return false; }
+	
 };
 
