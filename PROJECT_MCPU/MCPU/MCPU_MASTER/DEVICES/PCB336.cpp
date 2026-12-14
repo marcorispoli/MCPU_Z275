@@ -25,33 +25,32 @@ void PCB336::runningLoop(void) {
         return;
     }
 
-    // Always reads the grid Status register
-    protocol.status_register.decodeStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::STATUS_REGISTER));
+    //	Read System Status Register
+    protocol.status_register.decodeSystemStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::SYSTEM_STATUS_IDX));
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-
-        
-    writeDataRegister((unsigned char)ProtocolStructure::DataRegister::register_index::DATA_REGISTER, protocol.data_register.encodeDataRegister());
+    protocol.status_register.decodeMonitorStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_MONITOR_IDX));
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-
+    protocol.status_register.decodeDgnStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
     // Command execution request here: the commands can be executed only if the Auto In/Out is disabled
     // The test commands are executed with the with delayed protocol command. So if a command complete is detected 
     // the previous in/out status shall be restored
     if (!device->isCommandCompleted()) return;
-    command_busy = false;
-
-    switch (command_request) {
-    case command_request_index::NO_COMMAND:
-        break;
-
-    default:
-        command_request = command_request_index::NO_COMMAND;
-        command_busy = false;
-        break;
-
-    }
-
+    CommandsExecution::CommandExecutionLoop();
 
     return;
 }
 
+
+void PCB336::resetLoop(void) {
+
+    LogClass::logInFile("PCB336 (Filament) : RESET EVENT");
+}
+
+bool PCB336::configurationLoop(void) {
+
+    LogClass::logInFile("PCB336(Filament) : CONFIGURATION EVENT");
+
+    return true;
+}

@@ -5,11 +5,12 @@
 #include "PCB303.h"
 #include "PCB304.h"
 #include "PCB326.h"
+#include "PCB349.h"
 #include "TiltMotor.h"
 #include "ArmMotor.h"
 #include "VerticalMotor.h"
 #include "ExposureModule.h"
-
+#include <thread>
 
 
 
@@ -151,6 +152,7 @@ void DebuggerCLI::rxHandler(void){
 	case menu_index::COMPRESSOR: handleCompressorCommands(sFrame); send(System::Text::Encoding::Unicode->GetBytes("compressor:")); break;
 	case menu_index::COLLIMATOR: handleCollimatorCommands(sFrame); send(System::Text::Encoding::Unicode->GetBytes("collimator:")); break;
 	case menu_index::EXPOSURES: handleExposureCommands(sFrame); send(System::Text::Encoding::Unicode->GetBytes("exposures:")); break;
+	case menu_index::GENERATOR: handleGeneratorCommands(sFrame); send(System::Text::Encoding::Unicode->GetBytes("generator:")); break;
 	default:
 		handleRootCommands(sFrame); 		
 	}
@@ -456,6 +458,212 @@ void DebuggerCLI::handleCollimatorCommands(System::String^ cmd) {
 
 	send(System::Text::Encoding::Unicode->GetBytes(lista));
 	return;
+}
+
+void DebuggerCLI::handleGeneratorCommands(System::String^ cmd) {
+	System::String^ stringa;
+
+	if (cmd->Contains("RESET")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command causes the PCB349 board reset.\n\r";
+			stringa += "The board parameters will be automatically uploaded by Gantry after the board startup\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		send(System::Text::Encoding::Unicode->GetBytes(" -> PCB349 Board Reset Command!\n\r"));
+		return;
+	}
+
+	if (cmd->Contains("STARTER_HS")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command sctivates the Starter device in HS mode.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB349::GetCommandSequenceStatus() == PCB349::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB349::ActivateStarterDevice(true)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		else {
+			stringa = "Command executed\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		
+
+		return;
+	}
+
+	if (cmd->Contains("STARTER_LS")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command sctivates the Starter device in LS mode.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB349::GetCommandSequenceStatus() == PCB349::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB349::ActivateStarterDevice(false)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		else {
+			stringa = "Command executed\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+
+		return;
+	}
+
+	if (cmd->Contains("STARTER_STOP")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command stops the anode rotation.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB349::GetCommandSequenceStatus() == PCB349::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB349::StopStarterDevice()) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		else {
+			stringa = "Command executed\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+
+		return;
+	}
+
+	if (cmd->Contains("STARTER_RESET_FAULT")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command execute the starter fault reset procedure.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB349::GetCommandSequenceStatus() == PCB349::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB349::ResetStarterDeviceFault()) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		else {
+			stringa = "Command executed\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+
+		return;
+	}
+
+	if (cmd->Contains("STARTER_RESET_TMO")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command resets the internal keeping timer\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+
+		if (!PCB349::ResetStarterTimeout()) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+		else {
+			stringa = "Command executed\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		return;
+
+	}
+	if (cmd->Contains("STARTER_STATUS")) {
+		if (cmd->Contains("?")) {
+			stringa = "This command showsw the Starter internal status.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "STATUS: " + PCB349::StarterGetStatus().ToString() + "\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+	if (cmd->Contains("MASMETER_CALIBRATION_INTERNAL")) {
+		if (cmd->Contains("?")) {
+			stringa = "Activates the mAsmeter calibration with the use of the intermal Vref.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB349::GetCommandSequenceStatus() == PCB349::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB349::ActivateAutoMasmeterCalibration()) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));		
+		return;
+	}
+
+
+	// Shows the list of available commands if no valid command is detedcted
+	System::String^ lista;
+	lista = " -> RESET - reset Board\n\r";
+
+	lista = "\n\r Starter Related Commands:\n\r";
+	lista += " -> STARTER_HS			- Starter Activation in HS mode\n\r";
+	lista += " -> STARTER_LS			- Starter Activation in LS mode\n\r";
+	lista += " -> STARTER_STOP			- The Starter rotation is terminated\n\r";
+	lista += " -> STARTER_RESET_FAULT	- Reset Fault Command activation\n\r";
+	lista += " -> STARTER_RESET_TMO		- Reset the internal keeping timer \n\r";
+	lista += " -> STARTER_STATUS		- Shows the current STarter INternal Status\n\r";
+
+	lista = "\n\r Masmeter Related Commands:\n\r";
+	lista += " -> MASMETER_CALIBRATION_INTERNAL - Activates the mAsmeter calibration with the use of the intermal Vref\n\r";
+	
+	send(System::Text::Encoding::Unicode->GetBytes(lista));
+	return;
+
 }
 
 void DebuggerCLI::handleComCommands(System::String^ cmd) {
