@@ -145,6 +145,27 @@ public:
 	};
 
 	/// <summary>
+	/// This is the current filament operating mode.
+	/// </summary>
+	enum class filament_activities {
+		FILSTAT_OFF = 0,		//!< The filament is off
+		FILSTAT_PROCESSING,     //!< The filament is switching and selcting the focus 
+		FILSTAT_KEEPING,		//!< The filament is in keeping mode
+		FILSTAT_TARGET,         //!< The filament is at the target current (with timeout))    
+	};
+
+	enum class filament_dgn_bitfield {
+		DETECTED = 0x1,			//!< The filament is detected connected
+		CALIBRATED = 0x2,       //!< The filament is calibrated
+		LOW = 0x4,				//!< The filament current is lower than expected
+		HIGH = 0x8,				//!< The filament current is higher than expected
+		MAX = 0x10,				//!< The filament current is at the maximum admittable level
+		OPEN = 0x20,			//!< The filament results open
+		FAULT = 0x80,			//!< The filament is in fault
+	};
+
+
+	/// <summary>
 	/// This class implement the protocol data structure as described in the protocol specification.
 	/// </summary>
 	ref class ProtocolStructure {
@@ -153,18 +174,7 @@ public:
 		ref class StatusRegister {
 		public:
 
-			/// <summary>
-			/// This is the current filament operating mode.
-			/// </summary>
-			enum class filament_activities {
-				FILSTAT_OFF = 0,		//!< The filament is off
-				FILSTAT_SELECTING,      //!< The filament is switching and selcting the focus 
-				FILSTAT_KEEPING,		//!< The filament is in keeping mode
-				FILSTAT_TARGET,         //!< The filament is at the target current (with timeout))  
-			};
-
 			
-
 			enum class register_index {
 				SYSTEM_STATUS_IDX = 0,
 				FILAMENT_MONITOR_IDX,       //!< This is the Filament monitor register
@@ -179,9 +189,10 @@ public:
 				activity = (filament_activities)sys->d0;
 				selected = (filament_selection)sys->d1;
 
-				target_activated = (sys->d2 & 0x1) ? true : false;
-				synch_mode = (sys->d2 & 0x2) ? true : false;
-				 
+				
+				synch_mode = (sys->d2 & 0x1) ? true : false;
+				fault = (sys->d2 & 0x2) ? true : false;
+				
 
 				return true;
 			}
@@ -196,9 +207,8 @@ public:
 				sys->d1 = (unsigned char)selected;
 
 				sys->d2 = 0;
-				if (target_activated) sys->d2 |= 1;
-				if (synch_mode) sys->d2 |= 2;
-
+				if (synch_mode) sys->d2 |= 1;
+				if (fault) sys->d2 |= 2;
 				sys->d3 = 0;
 
 				// Returns the formatted register
@@ -259,8 +269,8 @@ public:
 			
 			static filament_activities	activity;
 			static filament_selection	selected;
-			static bool					target_activated;
 			static bool					synch_mode;
+			static bool					fault;
 
 			static unsigned short monitor_ifil;
 			static unsigned short monitor_vfil;
@@ -319,29 +329,43 @@ public:
 		public:
 			enum class command_index {
 				ABORT_COMMAND = 0,			//!< Abort Command (mandatory as for device protocol)
-				FILAMENT_OFF,				//!< Switches Off the filament relay
-				SELECT_FILAMENT,			//!< Selects a given filament then actibate the warming current to that filament
-				SET_FILAMENT_CURRENT,		//!< Set the target current to the selected filament (synch os direct)				
-				FILAMENT_DETECTION,			//!< Initialize the filament detection procedure
+				CMD_FILAMENT_OFF,			//!< Switches Off he filament
+				CMD_FILAMENT_SELECT,		//!< Start the filament in keeping mode
+				CMD_FILAMENT_SET_TARGET,	//!< Start the filament with a target current
+				CMD_FILAMENT_DETECTION, 	//!< Initialize the filament detection
+				CMD_FILAMENT_SYNC,          //!< Set the Sync Mode active
 			};
 
 			CanDeviceCommand^ encodeFilamentOff(void) {
-				return gcnew CanDeviceCommand((unsigned char)command_index::FILAMENT_OFF, 0, 0, 0, 0);
+				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_OFF, 0, 0, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeSelectFilament(filament_selection focus) {
+			CanDeviceCommand^ encodeFilamentSelect(filament_selection focus, bool warmup) {
 
-				return gcnew CanDeviceCommand((unsigned char)command_index::SELECT_FILAMENT, (BYTE)focus, 0, 0, 0);
+				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SELECT, (BYTE)focus, (BYTE) warmup, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeSetFilamentCurrent(unsigned short ma, unsigned char timeout, bool synch_mode) {
+			CanDeviceCommand^ encodeFilamentSetTargetCurrent(unsigned short ma, unsigned char tmo) {
 				BYTE maL = (ma & 0xFF);
 				BYTE maH = ((ma >> 8) & 0xFF);
-				return gcnew CanDeviceCommand((unsigned char)command_index::SET_FILAMENT_CURRENT, (BYTE)maL, (BYTE)maH, (BYTE)timeout, (BYTE) synch_mode);
+				BYTE tmoL = (tmo & 0xFF);
+				BYTE tmoH = ((tmo >> 8) & 0xFF);
+
+				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SET_TARGET, (BYTE)maL, (BYTE)maH, (BYTE)tmoL, (BYTE) tmoH);
+			}
+
+
+			CanDeviceCommand^ encodeFilamentSetSync(unsigned short ma, unsigned char tmo) {
+				BYTE maL = (ma & 0xFF);
+				BYTE maH = ((ma >> 8) & 0xFF);
+				BYTE tmoL = (tmo & 0xFF);
+				BYTE tmoH = ((tmo >> 8) & 0xFF);
+
+				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SYNC, (BYTE)maL, (BYTE)maH, (BYTE)tmoL, (BYTE)tmoH);
 			}
 
 			CanDeviceCommand^ encodeFilamentDetection(void) {
-				return gcnew CanDeviceCommand((unsigned char)command_index::FILAMENT_DETECTION, 0, 0, 0, 0);
+				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_DETECTION, 0, 0, 0, 0);
 			}
 
 
@@ -364,6 +388,10 @@ public:
 		/// </summary>
 		enum class command_request_index {
 			NO_COMMAND = 0,					//!< No command are executing
+			ACTIVATE_FILAMENT_DETECTION,    //!< Activates the Filament detection sequence
+			ACTIVATE_FILAMENT_SELECTION,    //!< Activates the Filament selection sequence
+			ACTIVATE_FILAMENT_TARGET,		//!< Activates the Filament target sequence
+			ACTIVATE_FILAMENT_SYNC,			//!< Activates the Filament sync mode
 		};
 
 		/// <summary>
@@ -403,6 +431,12 @@ public:
 
 
 
+		static void CommandExecutionActivateFilamentDetectionSequence(void);
+		static void CommandExecutionActivateFilamentSelectionSequence(void);
+		static void CommandExecutionActivateFilamentTargetSequence(void);
+		static void CommandExecutionActivateFilamentSyncSequence(void);
+		
+
 		// Funzioni di gestione dlla sequenza
 		static void CommandExecutionLoop(void) {
 			switch (command_request) {
@@ -410,7 +444,23 @@ public:
 				CommandsExecution::busy = false;
 				break;
 
+			case command_request_index::ACTIVATE_FILAMENT_DETECTION:
+				CommandExecutionActivateFilamentDetectionSequence();
+				break;
 
+			case command_request_index::ACTIVATE_FILAMENT_SELECTION:
+				CommandExecutionActivateFilamentSelectionSequence();
+				break;
+
+			case command_request_index::ACTIVATE_FILAMENT_TARGET:
+				CommandExecutionActivateFilamentTargetSequence();
+				break;
+
+			case command_request_index::ACTIVATE_FILAMENT_SYNC:
+				CommandExecutionActivateFilamentSyncSequence();
+				break;
+
+		
 				// Reset di un comando non valido
 			default:
 				CommandsExecution::command_request = command_request_index::NO_COMMAND;
@@ -422,6 +472,11 @@ public:
 
 		static command_request_index getCommandExecution(void) { return command_request; }
 
+		// Parameteri dei comandi della sequenza
+		static filament_selection focus;
+		static bool warmup;
+		static unsigned short current_ma;
+		static unsigned short tmo_ms;
 	};
 
 	PCB336() : CanDeviceProtocol(0x18, L"Filament")
@@ -443,39 +498,81 @@ private:
 	static ProtocolStructure protocol; // This is the structure with the Status register info
 	static int  error_count = 0;
 
+public:
+	static CommandsExecution::sequence_activation_status GetCommandSequenceStatus(void) { return CommandsExecution::command_status; }
 	
-	static ProtocolStructure::StatusRegister::filament_activities getFilamentActivity(void) {
-		return protocol.status_register.activity;
+	static bool ActivateFilamentDetection(void) {
+		// VErifica se un comando è in corso di esecuzione
+		if (CommandsExecution::busy) {
+			LogClass::logInFile("PCB336: ActivateFilamentDetection - Procedure Busy.");
+			return false;
+		}
+
+		// Inizializzazione sequenze
+		CommandsExecution::command_request = CommandsExecution::command_request_index::ACTIVATE_FILAMENT_DETECTION;
+		CommandsExecution::sequence = 0;
+		CommandsExecution::busy = true;
+		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING;
+		return true;
 	}
 
-	static filament_selection getFilamentSelected(void) {
-		return protocol.status_register.selected;
+	static bool ActivateFilamentSelection(filament_selection focus, bool warmup) {
+		// VErifica se un comando è in corso di esecuzione
+		if (CommandsExecution::busy) {
+			LogClass::logInFile("PCB336: ActivateFilamentSelection - Procedure Busy.");
+			return false;
+		}
+
+		// Imposta i parametri della sequenzq
+		CommandsExecution::focus = focus;
+		CommandsExecution::warmup = warmup;
+
+		// Inizializzazione sequenze
+		CommandsExecution::command_request = CommandsExecution::command_request_index::ACTIVATE_FILAMENT_SELECTION;
+		CommandsExecution::sequence = 0;
+		CommandsExecution::busy = true;
+		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING;
+		return true;
 	}
 
-	static unsigned short getMonitorCurrentMa(void) {
-		return protocol.status_register.monitor_ifil;
+	static bool ActivateFilamentTarget(unsigned short current_ma, unsigned short tmo_ms) {
+		// VErifica se un comando è in corso di esecuzione
+		if (CommandsExecution::busy) {
+			LogClass::logInFile("PCB336: ActivateFilamentTarget - Procedure Busy.");
+			return false;
+		}
+
+		// Imposta i parametri della sequenzq
+		CommandsExecution::current_ma = current_ma;
+		CommandsExecution::tmo_ms = tmo_ms;
+
+		// Inizializzazione sequenze
+		CommandsExecution::command_request = CommandsExecution::command_request_index::ACTIVATE_FILAMENT_TARGET;
+		CommandsExecution::sequence = 0;
+		CommandsExecution::busy = true;
+		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING;
+		return true;
 	}
 
-	static unsigned short getMonitorVoltageMv(void) {
-		return protocol.status_register.monitor_vfil;
+	static bool ActivateFilamentSync(unsigned short current_ma, unsigned short tmo_ms) {
+		// VErifica se un comando è in corso di esecuzione
+		if (CommandsExecution::busy) {
+			LogClass::logInFile("PCB336: ActivateFilamentSync - Procedure Busy.");
+			return false;
+		}
+
+		// Imposta i parametri della sequenzq
+		CommandsExecution::current_ma = current_ma;
+		CommandsExecution::tmo_ms = tmo_ms;
+
+		// Inizializzazione sequenze
+		CommandsExecution::command_request = CommandsExecution::command_request_index::ACTIVATE_FILAMENT_SYNC;
+		CommandsExecution::sequence = 0;
+		CommandsExecution::busy = true;
+		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING;
+		return true;
 	}
 
-	static unsigned short getFilASDetected(void) {
-		return protocol.status_register.filas_dgn & 0x1;
-	}
-	static unsigned short getFilALDetected(void) {
-		return protocol.status_register.filal_dgn & 0x1;
-	}
-	static unsigned short getFilBSDetected(void) {
-		return protocol.status_register.filbs_dgn & 0x1;
-	}
-	static unsigned short getFilBLDetected(void) {
-		return protocol.status_register.filbl_dgn & 0x1;
-	}
-
-	static bool SelectFilamentProcedure(filament_selection focus) { return false; }
-	static bool ActivateFilamentDetectionProcedure(void) {return false;}
-	static bool ActivateTargetCurrent(bool synch_mode) { return false; }
 	
 };
 
