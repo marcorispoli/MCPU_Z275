@@ -53,7 +53,7 @@
 "E00046", Notify::messages::ERROR_BIOPSY_Y_POSITIONING, "Biopsy Error", "Error in positioning the Y cursor",
 "E00047", Notify::messages::ERROR_BIOPSY_Z_POSITIONING, "Biopsy Error", "Error in positioning the Z cursor",
 "E00048", Notify::messages::ERROR_MASSMETER_MALFUNCTION, "mAsmeter Monitoring", "The mAsmeter is not calibrated or is malfunctioning",
-"E00049", Notify::messages::ERROR_FILAMENT_MISSING, "Filament Monitoring", "A missing or broken filament has been detected. See the Gantry log for details.",
+"E00049", Notify::messages::ERROR_FILAMENT_CONNECTION, "Filament Monitoring", "A wrong filament connection has been detected. See the Gantry log for details.",
 "E00049", Notify::messages::ERROR_FILAMENT_FAULT, "Filament Monitoring", "A filament malfunction has been detected. See th Gantry log for details.",
 
 
