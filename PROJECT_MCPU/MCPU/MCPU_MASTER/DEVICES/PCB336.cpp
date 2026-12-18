@@ -175,9 +175,7 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSyncSequence(vo
 void PCB336::runningLoop(void) {
     static bool commerr = false;
     static bool fault = false;
-    static unsigned short ifil = 0;
-    static unsigned short vfil = 0;
-
+   
     // Test the communication status
     if (commerr != isCommunicationError()) {
         commerr = isCommunicationError();
@@ -198,22 +196,7 @@ void PCB336::runningLoop(void) {
     //	Read System Status Register
     protocol.status_register.decodeSystemStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::SYSTEM_STATUS_IDX));
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    protocol.status_register.decodeMonitorStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_MONITOR_IDX));
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    //protocol.status_register.decodeDgnStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
-    //std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
-    if (protocol.status_register.monitor_ifil < 100) protocol.status_register.monitor_ifil = 0;
-    if (protocol.status_register.monitor_vfil < 100) protocol.status_register.monitor_vfil = 0;
-
-    if ((ifil > protocol.status_register.monitor_ifil + 100) || (ifil < protocol.status_register.monitor_ifil - 100)) {
-        ifil = protocol.status_register.monitor_ifil;
-        LogClass::logInFile("IFIL:" + ifil.ToString());
-    }
-    if ((vfil > protocol.status_register.monitor_vfil + 100) || (vfil < protocol.status_register.monitor_vfil - 100)) {
-        vfil = protocol.status_register.monitor_vfil;
-        LogClass::logInFile("VFIL:" + vfil.ToString());
-    }
 
     // Verifica presenza di Faults
     if (protocol.status_register.fault) {
@@ -225,46 +208,36 @@ void PCB336::runningLoop(void) {
         
         if (!fault) {
             Notify::activate(Notify::messages::ERROR_FILAMENT_FAULT);
+            System::String^ faulstr = "PCB336: FILAMENT IN FAULT:\n\r ";
 
-            // Log della condizione di fault rilevata            
-            if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::FAULT) {
-                System::String^ faulstr = "PCB336: FILAMENT AL IN FAULT: ";
-                if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "High Current Detected";
-                else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "Low Current Detected";
-                else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "Max Current Detected";
-                else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "Open Filament Detected";
-                LogClass::logInFile(faulstr);
-            }
-            if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::FAULT) {
-                System::String^ faulstr = "PCB336: FILAMENT AS IN FAULT: ";
-                if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "High Current Detected";
-                else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "Low Current Detected";
-                else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "Max Current Detected";
-                else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "Open Filament Detected";
-                LogClass::logInFile(faulstr);
-            }
-            if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::FAULT) {
-                System::String^ faulstr = "PCB336: FILAMENT BL IN FAULT: ";
-                if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "High Current Detected";
-                else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "Low Current Detected";
-                else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "Max Current Detected";
-                else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "Open Filament Detected";
-                LogClass::logInFile(faulstr);
-            }
-            if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::FAULT) {
-                System::String^ faulstr = "PCB336: FILAMENT BS IN FAULT: ";
-                if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "High Current Detected";
-                else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "Low Current Detected";
-                else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "Max Current Detected";
-                else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "Open Filament Detected";
-                LogClass::logInFile(faulstr);
-            }
+            if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AL: High Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AL:Low Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AL:Max Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AL:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AS: High Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AS:Low Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AS:Max Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AS:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BL: High Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BL:Low Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BL:Max Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BL:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BS: High Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BS:Low Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BS:Max Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BS:Open Filament Detected\n\r";
+
+            LogClass::logInFile(faulstr);
 
             fault = true;
         }
     }
     else {
         if (fault) {
+            System::String^ faulstr = "PCB336: FILAMENT OPERATING:\n\r ";
             Notify::deactivate(Notify::messages::ERROR_FILAMENT_FAULT);
             fault = false;
         }

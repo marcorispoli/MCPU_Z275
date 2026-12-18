@@ -156,12 +156,10 @@ public:
 
 	enum class filament_dgn_bitfield {
 		DETECTED = 0x1,			//!< The filament is detected connected
-		CALIBRATED = 0x2,       //!< The filament is calibrated
-		LOW = 0x4,				//!< The filament current is lower than expected
-		HIGH = 0x8,				//!< The filament current is higher than expected
-		MAX = 0x10,				//!< The filament current is at the maximum admittable level
-		OPEN = 0x20,			//!< The filament results open
-		FAULT = 0x80,			//!< The filament is in fault
+		MAX = 0x2,				//!< The filament current is at the maximum admittable level
+		HIGH = 0x4,				//!< The filament current is higher than expected
+		OPEN = 0x8,				//!< The filament results open
+		LOW = 0x10,				//!< The filament current is lower than expected (is in auto calibration
 	};
 
 
@@ -179,6 +177,8 @@ public:
 				SYSTEM_STATUS_IDX = 0,
 				FILAMENT_MONITOR_IDX,       //!< This is the Filament monitor register
 				FILAMENT_DGN_IDX,           //!< This is the Filament diagnosys register
+				FILAMENT_CALIB_IDX,         //!< Filament Calibration Data
+				FILAMENT_RESOLUT_IDX        //!< Filament Resolution Data
 			};
 
 
@@ -265,6 +265,52 @@ public:
 				return sys;
 			}
 
+			static bool decodeCalibStatusRegister(Register^ sys) {
+				if (sys == nullptr) return false;
+				calib_dac = (unsigned short)sys->d0 + 256 * (unsigned short)sys->d1;
+				calib_ifil = (unsigned short)sys->d2 + 256 * (unsigned short)sys->d3;
+				return true;
+			}
+
+			Register^ encodeCalibStatusRegister(void) {
+
+				// Creates a register with all bytes set to 0
+				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
+
+				// Byte 0 of the register
+				sys->d0 = (unsigned char)calib_dac;
+				sys->d1 = (unsigned char)(calib_dac >> 8);
+				sys->d2 = (unsigned char)calib_ifil;
+				sys->d3 = (unsigned char)(calib_ifil >> 8);
+
+
+				// Returns the formatted register
+				return sys;
+			}
+			static bool decodeResolutStatusRegister(Register^ sys) {
+				if (sys == nullptr) return false;
+				calib_max_current = (unsigned short)sys->d0 + 256 * (unsigned short)sys->d1;
+				calib_resolution = (unsigned short)sys->d2 + 256 * (unsigned short)sys->d3;
+				return true;
+			}
+
+			Register^ encodeResolutStatusRegister(void) {
+
+				// Creates a register with all bytes set to 0
+				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
+
+				// Byte 0 of the register
+				sys->d0 = (unsigned char)calib_max_current;
+				sys->d1 = (unsigned char)(calib_max_current >> 8);
+				sys->d2 = (unsigned char)calib_resolution;
+				sys->d3 = (unsigned char)(calib_resolution >> 8);
+
+
+				// Returns the formatted register
+				return sys;
+			}
+
+			
 
 			
 			static filament_activities	activity;
@@ -279,6 +325,12 @@ public:
 			static unsigned char  filal_dgn;
 			static unsigned char  filbs_dgn;
 			static unsigned char  filbl_dgn;
+
+			static unsigned short calib_ifil;
+			static unsigned short calib_dac;
+			static unsigned short calib_max_current;
+			static unsigned short calib_resolution;
+
 		};
 
 
