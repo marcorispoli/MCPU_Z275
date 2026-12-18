@@ -250,6 +250,7 @@ void IdleForm::initIdleStatus(void) {
 	/// The compression is disabled
 	PCB301::SetCompressorEna(true);
 	
+
 	/// \todo 
 	/// Aggiungere il simbolo di modalità simulazione per completare il set di stati visualizzabili
 	/// 

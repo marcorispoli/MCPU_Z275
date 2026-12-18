@@ -4,10 +4,178 @@
 #include <thread>
 #include "gantry_global_status.h"
 
+void  PCB336::CommandsExecution::CommandExecutionActivateFilamentDetectionSequence(void) {
+    System::String^ command_str = "PCB336: CommandExecutionActivateFilamentDetectionSequence";
+
+    switch (sequence) {
+
+    case 0:
+    
+        LogClass::logInFile(command_str + " - Command Activation");
+
+        // Invia il comando di attivazione dell'integratore
+        if (!device->commandNoWaitCompletion(protocol.command.encodeFilamentDetection(), 30)) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            LogClass::logInFile(command_str + " - Case 0 - Command Activation Failed.");
+            return;
+        }
+
+        sequence = 1;
+        return;
+
+    case 1:
+        if (device->isCommandError()) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            LogClass::logInFile(command_str + " - Case 1 - Command Activation Rejected.");
+            return;
+        }
+
+        sequence = 2;
+        return;
+
+    case 2:
+        // Attende il completamento del comando Detection che finisce con i filamenti in OFF
+        if (protocol.status_register.activity != filament_activities::FILSTAT_OFF) return;
+
+        // Comando terminato: legge il registro diagnostica per verificare quali filamenti ha trovato
+
+        protocol.status_register.decodeDgnStatusRegister(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
+
+        LogClass::logInFile(command_str + " - Detection Filament Completed.");
+
+        // Log dei filamenti identificati
+        if ((unsigned char)protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+            LogClass::logInFile(command_str + " - FILAMENT AS DETECTED");
+        }
+
+        if ((unsigned char)protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+            LogClass::logInFile(command_str + " - FILAMENT AL DETECTED");
+        }
+
+        if ((unsigned char)protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+            LogClass::logInFile(command_str + " - FILAMENT BS DETECTED");
+        }
+
+        if ((unsigned char)protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+            LogClass::logInFile(command_str + " - FILAMENT BL DETECTED");
+        }
+
+        // Verifica se la configurazione è quella corretta: da fare
+        if (!((unsigned char)protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
+            Notify::activate(Notify::messages::ERROR_FILAMENT_MISSING);
+            LogClass::logInFile(command_str + " - CONFIGURED FILAMENT AL NOT DETECTED!!");
+        }
+
+        if (!((unsigned char)protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
+            Notify::activate(Notify::messages::ERROR_FILAMENT_MISSING);
+            LogClass::logInFile(command_str + " - CONFIGURED FILAMENT AS NOT DETECTED!!");
+        }
+
+        
+        // Finisce quoi con il comando di lancio
+        CommandsExecution::busy = false;
+        CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_SUCCESS;
+        CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+
+        // Attiva il fuoco di default
+        if (((unsigned char)protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED))
+            LogClass::logInFile(command_str + " - FILAMENT AL SELECTED AS DEFAULT!!");
+            ActivateFilamentSelection(filament_selection::FILAMENT_AL, true);
+        return;
+    }
+
+
+    // Sequenza non gestita. Bug software
+    CommandsExecution::busy = false;
+    CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+    CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+    LogClass::logInFile("PCB336: CommandExecutionActivateFilamentDetectionSequence - Invalid Sequence Code.");
+    return;
+
+}
+void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSelectionSequence(void) {
+    System::String^ command_str = "PCB336: CommandExecutionActivateFilamentSelectionSequence";
+
+    switch (sequence) {
+
+    case 0:
+
+        LogClass::logInFile(command_str + " - Command Activation");
+
+        // Invia il comando di attivazione dell'integratore
+        if (!device->commandNoWaitCompletion(protocol.command.encodeFilamentSelect(CommandsExecution::focus, CommandsExecution::warmup), 30)) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            LogClass::logInFile(command_str + " - Case 0 - Command Activation Failed.");
+            return;
+        }
+
+        sequence = 1;
+        return;
+
+    case 1:
+        if (device->isCommandError()) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            LogClass::logInFile(command_str + " - Case 1 - Command Activation Rejected.");
+            return;
+        }
+
+        sequence = 2;
+        return;
+
+    case 2:
+        if (protocol.status_register.activity == filament_activities::FILSTAT_PROCESSING) return;
+
+        // Finisce in error
+        if (protocol.status_register.activity == filament_activities::FILSTAT_OFF) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            LogClass::logInFile(command_str + " - Case 2 - Activation failed.");
+            return;
+
+        }
+
+        LogClass::logInFile(command_str + " - Filment Activated.");
+
+
+        // Finisce quoi con il comando di lancio
+        CommandsExecution::busy = false;
+        CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_SUCCESS;
+        CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+        return;
+    }
+
+
+    // Sequenza non gestita. Bug software
+    CommandsExecution::busy = false;
+    CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+    CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+    LogClass::logInFile(command_str + " - Invalid Sequence Code.");
+    return;
+
+}
+
+void  PCB336::CommandsExecution::CommandExecutionActivateFilamentTargetSequence(void) {
+
+}
+void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSyncSequence(void) {
+
+}
+
+
+
 void PCB336::runningLoop(void) {
     static bool commerr = false;
-
-
+    static bool fault = false;
+   
     // Test the communication status
     if (commerr != isCommunicationError()) {
         commerr = isCommunicationError();
@@ -28,10 +196,52 @@ void PCB336::runningLoop(void) {
     //	Read System Status Register
     protocol.status_register.decodeSystemStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::SYSTEM_STATUS_IDX));
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    protocol.status_register.decodeMonitorStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_MONITOR_IDX));
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
-    protocol.status_register.decodeDgnStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
-    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+
+    // Verifica presenza di Faults
+    if (protocol.status_register.fault) {
+
+        // In fault scarica il contenuto del registro delle info i fault
+        protocol.status_register.decodeDgnStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+
+        
+        if (!fault) {
+            Notify::activate(Notify::messages::ERROR_FILAMENT_FAULT);
+            System::String^ faulstr = "PCB336: FILAMENT IN FAULT:\n\r ";
+
+            if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AL: High Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AL:Low Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AL:Max Current Detected\n\r";
+            else if (protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AL:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AS: High Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AS:Low Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AS:Max Current Detected\n\r";
+            else if (protocol.status_register.filas_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AS:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BL: High Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BL:Low Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BL:Max Current Detected\n\r";
+            else if (protocol.status_register.filbl_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BL:Open Filament Detected\n\r";
+
+            if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BS: High Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BS:Low Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BS:Max Current Detected\n\r";
+            else if (protocol.status_register.filbs_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BS:Open Filament Detected\n\r";
+
+            LogClass::logInFile(faulstr);
+
+            fault = true;
+        }
+    }
+    else {
+        if (fault) {
+            System::String^ faulstr = "PCB336: FILAMENT OPERATING:\n\r ";
+            Notify::deactivate(Notify::messages::ERROR_FILAMENT_FAULT);
+            fault = false;
+        }
+    }
 
     // Command execution request here: the commands can be executed only if the Auto In/Out is disabled
     // The test commands are executed with the with delayed protocol command. So if a command complete is detected 
@@ -49,8 +259,12 @@ void PCB336::resetLoop(void) {
 }
 
 bool PCB336::configurationLoop(void) {
+    System::String^ command_str = "PCB336: configurationLoop";
+   
+    LogClass::logInFile(command_str + "- CONFIGURATION EVENT ");
 
-    LogClass::logInFile("PCB336(Filament) : CONFIGURATION EVENT");
+    // Al termine del loop di configurazione viene lanciata l'auto detection del filamento
+    if(!ActivateFilamentDetection()) LogClass::logInFile(command_str + "- FILAMENT DETECTION COMMAND FAILED! ");
 
     return true;
 }
