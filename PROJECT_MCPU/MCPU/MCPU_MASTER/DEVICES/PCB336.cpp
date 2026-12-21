@@ -41,36 +41,36 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentDetectionSequen
 
     case 2:
         // Attende il completamento del comando Detection che finisce con i filamenti in OFF
-        if (ProtocolStructure::StatusRegister::SystemStatusRegister::activity != filament_activities::FILSTAT_OFF) return;
+        if (ProtocolStructure::SystemStatusRegister::activity != filament_activities::FILSTAT_OFF) return;
 
         // Comando terminato: legge il registro diagnostica per verificare quali filamenti ha trovato
-        ProtocolStructure::StatusRegister::FilamentDgnRegister::read();
+        ProtocolStructure::FilamentDgnRegister::read();
         LogClass::logInFile(command_str + " - Detection Filament Completed.");
 
         // Log dei filamenti identificati
-        if ((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+        if ((unsigned char)ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
             LogClass::logInFile(command_str + " - FILAMENT AS DETECTED");
         }
 
-        if ((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+        if ((unsigned char)ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
             LogClass::logInFile(command_str + " - FILAMENT AL DETECTED");
         }
 
-        if ((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+        if ((unsigned char)ProtocolStructure::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
             LogClass::logInFile(command_str + " - FILAMENT BS DETECTED");
         }
 
-        if ((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
+        if ((unsigned char)ProtocolStructure::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::DETECTED) {
             LogClass::logInFile(command_str + " - FILAMENT BL DETECTED");
         }
 
         // Verifica se la configurazione è quella corretta: da fare
-        if (!((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
+        if (!((unsigned char)ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
             Notify::activate(Notify::messages::ERROR_FILAMENT_CONNECTION);
             LogClass::logInFile(command_str + " - CONFIGURED FILAMENT AL NOT DETECTED!!");
         }
 
-        if (!((unsigned char)ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
+        if (!((unsigned char)ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::DETECTED)) {
             Notify::activate(Notify::messages::ERROR_FILAMENT_CONNECTION);
             LogClass::logInFile(command_str + " - CONFIGURED FILAMENT AS NOT DETECTED!!");
         }
@@ -82,7 +82,7 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentDetectionSequen
         CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
 
         // Attiva il fuoco di default
-        if (((unsigned char)protocol.status_register.filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED))
+        if (((unsigned char)ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::DETECTED))
             LogClass::logInFile(command_str + " - FILAMENT AL SELECTED AS DEFAULT!!");
             ActivateFilamentSelection(filament_selection::FILAMENT_AL, true);
         return;
@@ -131,10 +131,10 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSelectionSequen
         return;
 
     case 2:
-        if (ProtocolStructure::StatusRegister::SystemStatusRegister::activity == filament_activities::FILSTAT_PROCESSING) return;
+        if (ProtocolStructure::SystemStatusRegister::activity == filament_activities::FILSTAT_PROCESSING) return;
 
         // Finisce in error
-        if (ProtocolStructure::StatusRegister::SystemStatusRegister::activity == filament_activities::FILSTAT_OFF) {
+        if (ProtocolStructure::SystemStatusRegister::activity == filament_activities::FILSTAT_OFF) {
             CommandsExecution::busy = false;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
@@ -194,15 +194,15 @@ void PCB336::runningLoop(void) {
     }
 
     //	Read System Status Register
-    ProtocolStructure::StatusRegister::SystemStatusRegister::read();
+    ProtocolStructure::SystemStatusRegister::read();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
 
     // Verifica presenza di Faults
-    if (ProtocolStructure::StatusRegister::SystemStatusRegister::fault) {
+    if (ProtocolStructure::SystemStatusRegister::fault) {
 
         // In fault scarica il contenuto del registro delle info i fault
-        ProtocolStructure::StatusRegister::FilamentDgnRegister::read();
+        ProtocolStructure::FilamentDgnRegister::read();
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
         
@@ -210,25 +210,25 @@ void PCB336::runningLoop(void) {
             Notify::activate(Notify::messages::ERROR_FILAMENT_FAULT);
             System::String^ faulstr = "PCB336: FILAMENT IN FAULT:\n\r ";
 
-            if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AL: High Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AL:Low Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AL:Max Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AL:Open Filament Detected\n\r";
+            if (ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AL: High Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AL:Low Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AL:Max Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filal_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AL:Open Filament Detected\n\r";
 
-            if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AS: High Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AS:Low Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AS:Max Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AS:Open Filament Detected\n\r";
+            if (ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "AS: High Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "AS:Low Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "AS:Max Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filas_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "AS:Open Filament Detected\n\r";
 
-            if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BL: High Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BL:Low Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BL:Max Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BL:Open Filament Detected\n\r";
+            if (ProtocolStructure::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BL: High Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BL:Low Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BL:Max Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbl_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BL:Open Filament Detected\n\r";
 
-            if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BS: High Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BS:Low Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BS:Max Current Detected\n\r";
-            else if (ProtocolStructure::StatusRegister::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BS:Open Filament Detected\n\r";
+            if (ProtocolStructure::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::HIGH) faulstr += "BS: High Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::LOW) faulstr += "BS:Low Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::MAX) faulstr += "BS:Max Current Detected\n\r";
+            else if (ProtocolStructure::FilamentDgnRegister::filbs_dgn & (unsigned char)filament_dgn_bitfield::OPEN) faulstr += "BS:Open Filament Detected\n\r";
 
             LogClass::logInFile(faulstr);
 

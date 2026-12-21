@@ -393,6 +393,7 @@ public:
 
 	};
 	
+	
 
 	/// <summary>
 	/// This class provides a data structure for the can device frame communication protocol.
@@ -892,6 +893,32 @@ protected:
 	/// <returns>The device STATUS Register(index) content or nullptr in case of communication error</returns>
 	Register^ readStatusRegister(unsigned char index);
 
+	ref class StatusRegisterClass {
+	public:
+		StatusRegisterClass(unsigned char addr, CanDeviceProtocol^ dv) {
+			dev = dv;
+			address = addr;
+		}
+		bool read(void) {
+			Register^ reg = dev->readStatusRegister(address);
+			if (reg != nullptr) {
+				d0 = reg->d0;
+				d1 = reg->d1;
+				d2 = reg->d2;
+				d3 = reg->d3;
+				return true;
+			}				
+			return false;
+		}
+
+	private:
+		CanDeviceProtocol^ dev;
+		BYTE address;
+
+	public:
+		BYTE d0,d1,d2,d3;
+	};
+
 	/// <summary>
 	/// This function executes the read of the DATA register of given INDEX.
 	/// </summary>
@@ -963,6 +990,7 @@ protected:
 	/// <returns></returns>
 	inline bool writeDataRegister(unsigned char idx, Register^ reg) { return writeDataRegister(idx, reg->d0, reg->d1, reg->d2, reg->d3); }
 	
+
 	/// <summary>
 	/// This function returns the last read register.
 	/// 
