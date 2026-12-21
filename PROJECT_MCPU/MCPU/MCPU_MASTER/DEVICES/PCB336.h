@@ -202,9 +202,9 @@ public:
 	/// </summary>
 	enum class filament_activities {
 		FILSTAT_OFF = 0,		//!< The filament is off
-		FILSTAT_PROCESSING,     //!< The filament is switching and selcting the focus 
-		FILSTAT_KEEPING,		//!< The filament is in keeping mode
-		FILSTAT_TARGET,         //!< The filament is at the target current (with timeout))    
+		FILSTAT_PROCESSING = 1,     //!< The filament is switching and selcting the focus 
+		FILSTAT_KEEPING = 2,		//!< The filament is in keeping mode
+		FILSTAT_TARGET = 3,         //!< The filament is at the target current (with timeout))    
 	};
 
 	enum class filament_dgn_bitfield {
@@ -215,240 +215,203 @@ public:
 		LOW = 0x10,				//!< The filament current is lower than expected (is in auto calibration
 	};
 
-
+	
 	
 	ref class ProtocolStructure {
 	public:
 
-		
-		ref class StatusRegister {
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// STATUS REGISTER INDEX DESCRIPTION
+		/// </summary>
+		enum class status_register_index {
+			SYSTEM_STATUS_IDX = 0,		   //!< SystemStatusRegister Address
+			FILAMENT_MONITOR_IDX = 1,       //!< FilamentMonitorRegister Address
+			FILAMENT_DGN_IDX = 2,           //!< FilamentDgnRegister Address
+			FILAMENT_CALIB_IDX = 3,         //!< FilamentCalibRegister Address
+			FILAMENT_RESOLUT_IDX = 4        //!< FilamentResolutRegister Address
+		};
+
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// This is the principal Status Register used to monitor the genear internal status of the device
+		/// 
+		/// ADDRESS: status_register_index::SYSTEM_STATUS_IDX
+		/// 
+		/// |Byte Order|Data Name|Description|
+		/// |:--:|:--|:--|
+		/// |0|activity|this is the current activity process. see \ref filament_activities|
+		/// |1|selected|this is the current filament selected|
+		/// |2.0|synch|the synch mode is activate on the device|
+		/// |2.1|fault|the device is in fault condition|
+		/// |3|-|-|
+		/// 
+		/// @remark Read this register with read() method.
+		/// 
+		/// </summary>
+		ref class SystemStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::SYSTEM_STATUS_IDX, device);
+		public:			
+
+			static void read(void) {
+				reg->read();
+				activity = (filament_activities)reg->d0;
+				selected = (filament_selection)reg->d1;
+				synch_mode = (reg->d2 & 0x1) ? true : false;
+				fault = (reg->d2 & 0x2) ? true : false;
+				return;
+			}
+
+			static filament_activities	activity;	//!< This is the current device command activity 
+			static filament_selection	selected;	//!< This is the actual filament selected
+			static bool					synch_mode; //!< Sync Mode activation flag
+			static bool					fault;		//!< Fault condition flag
+		};
+
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// This status register provides the filament current and voltage currently flowing
+		/// 
+		/// ADDRESS: status_register_index::FILAMENT_MONITOR_IDX
+		/// 
+		/// |Byte Order|Data Name|Description|
+		/// |:--:|:--|:--|
+		/// |0|monitor_ifil (mA)|Low Byte of the filament current in mA|
+		/// |1|monitor_ifil (mA)|High Byte of the filament current in mA|
+		/// |2|monitor_vfil (mV)|Low Byte of the Filament voltage in mV|
+		/// |3|monitor_vfil (mV)|High Byte of the Filament voltage in mV|
+		/// 
+		/// @remark Read this register with read() method.
+		/// 
+		/// </summary>
+		ref class FilamentMonitorRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::FILAMENT_MONITOR_IDX, device);
 		public:
+			static void read(void) {
+				reg->read();
+				monitor_ifil = (unsigned short)reg->d0 + 256 * (unsigned short)reg->d1;
+				monitor_vfil = (unsigned short)reg->d2 + 256 * (unsigned short)reg->d3;
+				return;
+			}
+			static unsigned short monitor_ifil;
+			static unsigned short monitor_vfil;
+		};
 
-			/// <summary>
-			/// \ingroup PCB336_Module_Can_Interface
-			/// STATUS REGISTER INDEX DESCRIPTION
-			/// </summary>
-			enum class register_index {
-				SYSTEM_STATUS_IDX = 0,		  //!< SystemStatusRegister Address
-				FILAMENT_MONITOR_IDX=1,       //!< FilamentMonitorRegister Address
-				FILAMENT_DGN_IDX=2,           //!< FilamentDgnRegister Address
-				FILAMENT_CALIB_IDX=3,         //!< FilamentCalibRegister Address
-				FILAMENT_RESOLUT_IDX=4        //!< FilamentResolutRegister Address
-			};
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// This status register provides the diagnostic info of the detected filaments
+		/// 
+		/// ADDRESS: status_register_index::FILAMENT_DGN_IDX
+		/// 
+		/// |Byte Order|Data Name|Description|
+		/// |:--:|:--|:--|
+		/// |0|filas_dgn|Filament A Small Info|
+		/// |1|filal_dgn|Filament A Large Info|
+		/// |2|filbs_dgn|Filament B Small Info|
+		/// |3|filbl_dgn|Filament B Large Info|
+		/// 
+		/// Every info is a bitfield info structure defined in \ref filament_dgn_bitfield
+		/// 
+		/// @remark Read this register with read() method.
+		/// 
+		/// </summary>
+		ref class FilamentDgnRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::FILAMENT_DGN_IDX, device);
+		public:
+			static void read(void) {
+				reg->read();
+				filas_dgn = reg->d0;
+				filal_dgn = reg->d1;
+				filbs_dgn = reg->d2;
+				filbl_dgn = reg->d3;
+				return;
+			}
 
-			/// <summary>
-			/// \ingroup PCB336_Module_Can_Interface
-			/// This is the principal Status Register used to monitor the genear internal status of the device
-			/// 
-			/// |Byte Order|Data Name|Description|
-			/// |:--:|:--:|:--:|
-			/// |0|activity|this is the current activity process. see \ref filament_activities|
-			/// |1|selected|this is the current filament selected|
-			/// |2.0|synch|the synch mode is activate on the device|
-			/// |2.1|fault|the device is in fault condition|
-			/// |3|-|-|
-			/// 
-			/// Read this register with read() method.
-			/// 
-			/// </summary>
-			ref class SystemStatusRegister {				
-			private:
-				static bool decode(Register^ sys) {
-					if (sys == nullptr) return false;
-					activity = (filament_activities)sys->d0;
-					selected = (filament_selection)sys->d1;
-					synch_mode = (sys->d2 & 0x1) ? true : false;
-					fault = (sys->d2 & 0x2) ? true : false;
-					return true;
-				}
+			static unsigned char  filas_dgn;
+			static unsigned char  filal_dgn;
+			static unsigned char  filbs_dgn;
+			static unsigned char  filbl_dgn;
+		};
 
-				static Register^ encode(void) {
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// This status register provides the filament calibration data
+		/// 
+		/// ADDRESS: status_register_index::FILAMENT_CALIB_IDX
+		/// 
+		/// |Byte Order|Data Name|Description|
+		/// |:--:|:--|:--|
+		/// |0|calib_dac |Low Byte of the DAC value|
+		/// |1|calib_dac |High Byte of the DAC value|
+		/// |2|calib_ifil (mA)|Low Byte of the Filament Calibration current in mA|
+		/// |3|calib_ifil (mA)|Low Byte of the Filament Calibration current in mA|
+		/// 
+		/// The Filament calibration current is the measured filament current at the calibration 
+		/// execution time. The DAC is the DAC corresponding to the measured current.
+		/// 
+		/// @remark Read this register with read() method.
+		/// 
+		/// </summary>
+		ref class FilamentCalibRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::FILAMENT_CALIB_IDX, device);
+		public:
+			static void read(void) {
+				reg->read();
+				calib_dac = (unsigned short)reg->d0 + 256 * (unsigned short)reg->d1;
+				calib_ifil = (unsigned short)reg->d2 + 256 * (unsigned short)reg->d3;
+				return;
+			}
 
-					// Creates a register with all bytes set to 0
-					CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
+			static unsigned short calib_dac;
+			static unsigned short calib_ifil;
+		};
 
-					// Byte 0 of the register
-					sys->d0 = (unsigned char)activity;
-					sys->d1 = (unsigned char)selected;
+		/// <summary>
+		/// \ingroup PCB336_Module_Can_Interface
+		/// This status register provides the performance of the calibrated filament current
+		/// 
+		/// ADDRESS: status_register_index::FILAMENT_CALIB_IDX
+		/// 
+		/// |Byte Order|Data Name|Description|
+		/// |:--:|:--|:--|
+		/// |0|calib_max_current (mA)|Low Byte of the calib_max_current|
+		/// |1|calib_max_current (mA)|High Byte of the calib_max_current|
+		/// |2|calib_resolution (mA)|Low Byte of the filament resolution|
+		/// |3|calib_resolution (mA)|Low Byte of the filament resolution|
+		/// 
+		/// The calib_max_current is the maximum current that the board may regulate
+		/// with the actual Trimmer setting.
+		/// 
+		/// The calib_resolution is the DAC unit resolution of a consequence of the current calibration.
+		/// 
+		/// @note the calibration max current and resolution depends by the trimmer regulation.
+		/// he calibration allows to have the expected current, but the limits and the resolution 
+		/// may vary according with the current electronic trimmer setting.
+		/// 
+		/// 
+		/// @remark Read this register with read() method.
+		/// 
+		/// </summary>
+		ref class FilamentResolutRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::FILAMENT_RESOLUT_IDX, device);
+		public:
+			static void read(void) {
+				reg->read();
+				calib_max_current = (unsigned short)reg->d0 + 256 * (unsigned short)reg->d1;
+				calib_resolution = (unsigned short)reg->d2 + 256 * (unsigned short)reg->d3;
+				return;
+			}
 
-					sys->d2 = 0;
-					if (synch_mode) sys->d2 |= 1;
-					if (fault) sys->d2 |= 2;
-					sys->d3 = 0;
-
-					// Returns the formatted register
-					return sys;
-				}
-			public:
-				static bool read(void) {
-					decode(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
-				}
-				
-				static filament_activities	activity;
-				static filament_selection	selected;
-				static bool					synch_mode;
-				static bool					fault;
-			};			
-			
-			ref class FilamentMonitorRegister {
-			private:
-				static bool decode(Register^ sys) {
-					if (sys == nullptr) return false;
-					monitor_ifil = (unsigned short)sys->d0 + 256 * (unsigned short)sys->d1;
-					monitor_vfil = (unsigned short)sys->d2 + 256 * (unsigned short)sys->d3;
-					return true;
-				}
-
-				static Register^ encode(void) {
-
-					// Creates a register with all bytes set to 0
-					CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-					// Byte 0 of the register
-					sys->d0 = (unsigned char)monitor_ifil;
-					sys->d1 = (unsigned char)(monitor_ifil >> 8);
-					sys->d2 = (unsigned char)monitor_vfil;
-					sys->d3 = (unsigned char)(monitor_vfil >> 8);
-
-					// Returns the formatted register
-					return sys;
-				}
-			public:
-				static bool read(void) {
-					decode(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_MONITOR_IDX));
-				}
-
-				static unsigned short monitor_ifil;
-				static unsigned short monitor_vfil;
-			};
-			
-			ref class FilamentDgnRegister {
-			private:
-				static bool decode(Register^ sys) {
-					if (sys == nullptr) return false;
-					filas_dgn = sys->d0;
-					filal_dgn = sys->d1;
-					filbs_dgn = sys->d2;
-					filbl_dgn = sys->d3;
-					return true;
-				}
-
-				static Register^ encode(void) {
-
-					// Creates a register with all bytes set to 0
-					CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-					// Byte 0 of the register
-					sys->d0 = (unsigned char)filas_dgn;
-					sys->d1 = (unsigned char)filal_dgn;
-					sys->d2 = (unsigned char)filbs_dgn;
-					sys->d3 = (unsigned char)filbl_dgn;
-
-					// Returns the formatted register
-					return sys;
-				}
-			public:
-				static bool read(void) {
-					decode(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_DGN_IDX));
-				}
-
-				static unsigned char  filas_dgn;
-				static unsigned char  filal_dgn;
-				static unsigned char  filbs_dgn;
-				static unsigned char  filbl_dgn;
-			};
-			
-			ref class FilamentCalibRegister {
-			private:
-				static bool decode(Register^ sys) {
-					if (sys == nullptr) return false;
-					calib_dac = (unsigned short)sys->d0 + 256 * (unsigned short)sys->d1;
-					calib_ifil = (unsigned short)sys->d2 + 256 * (unsigned short)sys->d3;
-					return true;
-				}
-
-				static Register^ encode(void) {
-
-					// Creates a register with all bytes set to 0
-					CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-					// Byte 0 of the register
-					sys->d0 = (unsigned char)calib_dac;
-					sys->d1 = (unsigned char)(calib_dac >> 8);
-					sys->d2 = (unsigned char)calib_ifil;
-					sys->d3 = (unsigned char)(calib_ifil >> 8);
-
-					// Returns the formatted register
-					return sys;
-				}
-			public:
-				static bool read(void) {
-					decode(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_CALIB_IDX));
-				}
-
-				static unsigned short calib_ifil;
-				static unsigned short calib_dac;
-			};
-			
-			ref class FilamentResolutRegister {
-			private:
-				static bool decode(Register^ sys) {
-					if (sys == nullptr) return false;
-					calib_max_current = (unsigned short)sys->d0 + 256 * (unsigned short)sys->d1;
-					calib_resolution = (unsigned short)sys->d2 + 256 * (unsigned short)sys->d3;
-					return true;
-				}
-
-				static Register^ encode(void) {
-
-					// Creates a register with all bytes set to 0
-					CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-					// Byte 0 of the register
-					sys->d0 = (unsigned char)calib_max_current;
-					sys->d1 = (unsigned char)(calib_max_current >> 8);
-					sys->d2 = (unsigned char)calib_resolution;
-					sys->d3 = (unsigned char)(calib_resolution >> 8);
-
-					// Returns the formatted register
-					return sys;
-				}
-			public:
-				static bool read(void) {
-					decode(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::FILAMENT_RESOLUT_IDX));
-				}
-
-				static unsigned short calib_max_current;
-				static unsigned short calib_resolution;
-			};
-
-
+			static unsigned short calib_max_current;
+			static unsigned short calib_resolution;
 		};
 
 
-		ref class DataRegister {
-		public:
-
-			enum class register_index {
-				SYSTEM_DATA_IDX = 0,
-			};
-
-			
-
-		};
-
-		ref class ParameterRegister {
-		public:
-
-			enum class register_index {
-
-				PARAM_IDX = 0,
-			};
-
-
-			
-
-		};
 
 		/// <summary>
 		/// This is the Prototcol command implementation section.
@@ -489,7 +452,7 @@ public:
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SELECT, (BYTE)focus, (BYTE) warmup, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeFilamentSetTargetCurrent(unsigned short ma, unsigned char tmo) {
+			CanDeviceCommand^ encodeFilamentSetTargetCurrent(unsigned short ma, unsigned short tmo) {
 				BYTE maL = (ma & 0xFF);
 				BYTE maH = ((ma >> 8) & 0xFF);
 				BYTE tmoL = (tmo & 0xFF);
@@ -499,7 +462,7 @@ public:
 			}
 
 
-			CanDeviceCommand^ encodeFilamentSetSync(unsigned short ma, unsigned char tmo) {
+			CanDeviceCommand^ encodeFilamentSetSync(unsigned short ma, unsigned short tmo) {
 				BYTE maL = (ma & 0xFF);
 				BYTE maH = ((ma >> 8) & 0xFF);
 				BYTE tmoL = (tmo & 0xFF);
@@ -516,9 +479,6 @@ public:
 
 		};
 
-		static StatusRegister status_register;
-		static DataRegister data_register;
-		static ParameterRegister parameter_register;
 		static Commands command;
 	};
 
