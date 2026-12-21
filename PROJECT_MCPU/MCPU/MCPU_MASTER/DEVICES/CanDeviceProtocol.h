@@ -927,7 +927,56 @@ protected:
 	/// <param name="index">Index of the  target Data register</param>
 	/// <returns>The device STATUS Data(index) content or nullptr in case of communication error</returns>
 	Register^ readDataRegister(unsigned char index);
+	
+	/// <summary>
+	/// This function executes the write of the DATA(index).
+	/// </summary>
+	/// \ingroup dataAccess
+	/// 
+	/// 
+	/// 
+	/// <param name="index">Index of the  target Data register</param>
+	/// <param name="d0">D0 to be written</param>
+	/// <param name="d1">D1 to be written</param>
+	/// <param name="d2">D2 to be written</param>
+	/// <param name="d3">D3 to be written</param>
+	/// <returns>true in case of success</returns>
+	bool writeDataRegister(unsigned char index, unsigned char d0, unsigned char d1, unsigned char d2, unsigned char d3);
 
+	ref class DataRegisterClass {
+	public:
+		DataRegisterClass(unsigned char addr, CanDeviceProtocol^ dv) {
+			dev = dv;
+			address = addr;
+		}
+		bool read(void) {
+			Register^ reg = dev->readDataRegister(address);
+			if (reg != nullptr) {
+				d0 = reg->d0;
+				d1 = reg->d1;
+				d2 = reg->d2;
+				d3 = reg->d3;
+				return true;
+			}
+			return false;
+		}
+		bool write() {
+			return dev->writeDataRegister(address, d0, d1, d2, d3);
+		}
+
+	private:
+		CanDeviceProtocol^ dev;
+		BYTE address;
+
+	public:
+		BYTE d0, d1, d2, d3;
+	};
+
+	/*
+	writeDataRegister((unsigned char)ProtocolStructure::DataRegister::register_index::SYSTEM_DATA_IDX, protocol.data_register.encodeSystemDataRegister());
+  
+	
+	*/
 	/// <summary>
 	/// This function executes the read of the PARAM register of given INDEX.
 	/// </summary>
@@ -952,6 +1001,35 @@ protected:
 	/// <returns>true in case of success</returns>
 	bool writeParamRegister(unsigned char index, unsigned char d0, unsigned char d1, unsigned char d2, unsigned char d3);
 
+	ref class ParamRegisterClass {
+	public:
+		ParamRegisterClass(unsigned char addr, CanDeviceProtocol^ dv) {
+			dev = dv;
+			address = addr;
+		}
+		bool read(void) {
+			Register^ reg = dev->readParamRegister(address);
+			if (reg != nullptr) {
+				d0 = reg->d0;
+				d1 = reg->d1;
+				d2 = reg->d2;
+				d3 = reg->d3;
+				return true;
+			}
+			return false;
+		}
+		bool write() {
+			return dev->writeParamRegister(address, d0, d1, d2, d3);
+		}
+
+	private:
+		CanDeviceProtocol^ dev;
+		BYTE address;
+
+	public:
+		BYTE d0, d1, d2, d3;
+	};
+
 	/// <summary>
 	/// This function executes the write of the PARAMETER(index).
 	/// </summary>
@@ -964,20 +1042,7 @@ protected:
 	/// <returns></returns>
 	inline bool writeParamRegister(unsigned char idx, Register^ reg) { return writeParamRegister(idx, reg->d0, reg->d1, reg->d2, reg->d3); }
 
-	/// <summary>
-	/// This function executes the write of the DATA(index).
-	/// </summary>
-	/// \ingroup dataAccess
-	/// 
-	/// 
-	/// 
-	/// <param name="index">Index of the  target Data register</param>
-	/// <param name="d0">D0 to be written</param>
-	/// <param name="d1">D1 to be written</param>
-	/// <param name="d2">D2 to be written</param>
-	/// <param name="d3">D3 to be written</param>
-	/// <returns>true in case of success</returns>
-	bool writeDataRegister(unsigned char index, unsigned char d0, unsigned char d1, unsigned char d2, unsigned char d3);
+	
 
 	/// <summary>
 	/// This function executes the write of the DATA(index).

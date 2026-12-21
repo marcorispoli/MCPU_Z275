@@ -414,7 +414,7 @@ public:
 
 
 		/// <summary>
-		/// This is the Prototcol command implementation section.
+		/// This is the Protocol command implementation section.
 		/// </summary>
 		/// 
 		/// The \ref command_index enumeration defines the implemented command codes.
@@ -443,16 +443,16 @@ public:
 				CMD_FILAMENT_SYNC,          //!< Set the Sync Mode active
 			};
 
-			CanDeviceCommand^ encodeFilamentOff(void) {
+
+			static CanDeviceCommand^ encodeFilamentOff(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_OFF, 0, 0, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeFilamentSelect(filament_selection focus, bool warmup) {
-
+			static CanDeviceCommand^ encodeFilamentSelect(filament_selection focus, bool warmup) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SELECT, (BYTE)focus, (BYTE) warmup, 0, 0);
 			}
 			
-			CanDeviceCommand^ encodeFilamentSetTargetCurrent(unsigned short ma, unsigned short tmo) {
+			static CanDeviceCommand^ encodeFilamentSetTargetCurrent(unsigned short ma, unsigned short tmo) {
 				BYTE maL = (ma & 0xFF);
 				BYTE maH = ((ma >> 8) & 0xFF);
 				BYTE tmoL = (tmo & 0xFF);
@@ -462,7 +462,7 @@ public:
 			}
 
 
-			CanDeviceCommand^ encodeFilamentSetSync(unsigned short ma, unsigned short tmo) {
+			static CanDeviceCommand^ encodeFilamentSetSync(unsigned short ma, unsigned short tmo) {
 				BYTE maL = (ma & 0xFF);
 				BYTE maH = ((ma >> 8) & 0xFF);
 				BYTE tmoL = (tmo & 0xFF);
@@ -471,15 +471,12 @@ public:
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_SYNC, (BYTE)maL, (BYTE)maH, (BYTE)tmoL, (BYTE)tmoH);
 			}
 
-			CanDeviceCommand^ encodeFilamentDetection(void) {
+			static CanDeviceCommand^ encodeFilamentDetection(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_FILAMENT_DETECTION, 0, 0, 0, 0);
 			}
 
-
-
 		};
 
-		static Commands command;
 	};
 
 	ref class CommandsExecution {

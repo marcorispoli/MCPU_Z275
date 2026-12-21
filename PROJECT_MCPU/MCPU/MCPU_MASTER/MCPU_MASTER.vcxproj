@@ -154,6 +154,7 @@
     <ClInclude Include="CONFIGURATION\ConfigFile.h" />
     <ClInclude Include="CONFIGURATION\ConfigurationFiles.h" />
     <ClInclude Include="CONFIGURATION\DetectorConfig.h" />
+    <ClInclude Include="CONFIGURATION\GeneratorConfig.h" />
     <ClInclude Include="CONFIGURATION\MotorConfig.h" />
     <ClInclude Include="CONFIGURATION\PaddleConfig.h" />
     <ClInclude Include="CONFIGURATION\SystemConfig.h" />

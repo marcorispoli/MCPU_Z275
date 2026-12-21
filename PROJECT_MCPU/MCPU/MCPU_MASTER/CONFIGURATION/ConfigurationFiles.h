@@ -28,6 +28,7 @@
    \ref TomoConfig \n
    \ref DetectorConfig \n
    \ref BiopsyConfig \n
+   \ref GeneratorConfig \n
 
    \todo ComponentConfig.cnf file: configuration file per i component (magnifier Patient Protection ...)
    
@@ -115,3 +116,4 @@
 #include "TomoConfig.h"
 #include "CollimatorConfig.h"
 #include "BiopsyConfig.h"
+#include "GeneratorConfig.h"

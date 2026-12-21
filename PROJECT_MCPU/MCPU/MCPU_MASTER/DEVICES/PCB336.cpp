@@ -16,7 +16,7 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentDetectionSequen
         LogClass::logInFile(command_str + " - Command Activation");
 
         // Invia il comando di attivazione dell'integratore
-        if (!device->commandNoWaitCompletion(protocol.command.encodeFilamentDetection(), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeFilamentDetection(), 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
@@ -107,7 +107,7 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSelectionSequen
         LogClass::logInFile(command_str + " - Command Activation");
 
         // Invia il comando di attivazione dell'integratore
-        if (!device->commandNoWaitCompletion(protocol.command.encodeFilamentSelect(CommandsExecution::focus, CommandsExecution::warmup), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeFilamentSelect(CommandsExecution::focus, CommandsExecution::warmup), 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;

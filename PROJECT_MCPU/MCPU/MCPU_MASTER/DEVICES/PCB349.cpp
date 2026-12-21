@@ -33,14 +33,14 @@ void PCB349::CommandsExecution::CommandExecutionManualIntegratorSequence(void) {
         // Disabilita il monitoraggio per non interfrire con i comandi
         // e abilita/disabilita la vref se necessario
         DisableMasmeterMonitor();        
-        protocol.data_register.mas_monitor_with_vref = CommandsExecution::manual_integrator_use_vref;
-        device->writeDataRegister((unsigned char)ProtocolStructure::DataRegister::register_index::SYSTEM_DATA_IDX, protocol.data_register.encodeSystemDataRegister());
+        ProtocolStructure::SystemDataRegister::mas_monitor_with_vref = CommandsExecution::manual_integrator_use_vref;
+        ProtocolStructure::SystemDataRegister::write();        
         std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
         LogClass::logInFile("PCB349: CommandExecutionManualIntegratorSequence - Command Activation");
 
         // Invia il comando di attivazione dell'integratore
-        if (!device->commandNoWaitCompletion(protocol.command.encodeActivateIntegration(CommandsExecution::manual_integrator_dmas, CommandsExecution::manual_integrator_tmo) , 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeActivateIntegration(CommandsExecution::manual_integrator_dmas, CommandsExecution::manual_integrator_tmo) , 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
@@ -69,11 +69,11 @@ void PCB349::CommandsExecution::CommandExecutionManualIntegratorSequence(void) {
     case 2:
         // Monitor il flag dell'a calibrazione automatica 'integrazione in corso. Quando si trova a zero l'a calibrazione è terminata l'integrazione è terminata
         // E i dati di integrazione sono disponibili sul relativo registro di stato
-        if (protocol.status_register.mas_integrator_activated) return;
+        if (ProtocolStructure::SystemStatusRegister::mas_integrator_activated) return;
 
         // Procede con la lettura del parametro di calibrazione salvato
-        protocol.status_register.decodeMasIntegratorStatusRegister(device->readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::MAS_INTEGRATOR_STATUS_IDX));
-        LogClass::logInFile("PCB349: CommandExecutionManualIntegratorSequence - Command Completed: dmAs =" + protocol.status_register.dmas_integrated + ",Time(ms) = " + protocol.status_register.mas_integrated_time);
+        ProtocolStructure::MasIntegratorStatusRegister::read();
+        LogClass::logInFile("PCB349: CommandExecutionManualIntegratorSequence - Command Completed: dmAs =" + ProtocolStructure::MasIntegratorStatusRegister::dmas_integrated + ",Time(ms) = " + ProtocolStructure::MasIntegratorStatusRegister::mas_integrated_time);
 
         // Finisce quoi con il comando di lancio
         CommandsExecution::busy = false;
@@ -123,7 +123,7 @@ void PCB349::CommandsExecution::CommandExecutionActivateAutoMasmeterCalibrationS
         LogClass::logInFile("PCB349: CommandExecutionActivateAutoMasmeterCalibrationSequence - Command Activation");
 
         // Invia il comando di reset fault
-        if (!device->commandNoWaitCompletion(protocol.command.encodeActivateAutocalibration(), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeActivateAutocalibration(), 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
@@ -150,11 +150,11 @@ void PCB349::CommandsExecution::CommandExecutionActivateAutoMasmeterCalibrationS
     case 2:
         // Monitor il flag della calibrazione automatica in corso. Quando si trova a zero la calibrazione è terminata 
         // E i dati di calibrazione sono disponibili sul relativo parametro
-        if (protocol.status_register.mas_auto_calibration_activated) return;
+        if (ProtocolStructure::SystemStatusRegister::mas_auto_calibration_activated) return;
 
         // Procede con la lettura del parametro di calibrazione salvato
-        protocol.parameter_register.decodeMasParamRegister(device->readParamRegister((unsigned char)ProtocolStructure::ParameterRegister::register_index::MAS_PARAM_IDX));
-        LogClass::logInFile("PCB349: CommandExecutionActivateAutoMasmeterCalibrationSequence - Command Completed: Pulse =" + protocol.parameter_register.calibrated_pulses + ",Iref = " + protocol.parameter_register.calibrated_anodic_current + ",Time(10ms)=" + protocol.parameter_register.calibrated_integration_time_10ms);
+        ProtocolStructure::MasParamRegister::read;        
+        LogClass::logInFile("PCB349: CommandExecutionActivateAutoMasmeterCalibrationSequence - Command Completed: Pulse =" + ProtocolStructure::MasParamRegister::calibrated_pulses + ",Iref = " + ProtocolStructure::MasParamRegister::calibrated_anodic_current + ",Time(10ms)=" + ProtocolStructure::MasParamRegister::calibrated_integration_time_10ms);
 
         // Finisce quoi con il comando di lancio
         CommandsExecution::busy = false;
@@ -204,7 +204,7 @@ void PCB349::CommandsExecution::CommandExecutionActivateManualMasmeterCalibratio
         LogClass::logInFile("PCB349: CommandExecutionActivateManualMasmeterCalibrationSequence - Command Activation");
 
         // Invia il comando di reset fault
-        if (!device->commandNoWaitCompletion(protocol.command.encodeActivateManualcalibration(CommandsExecution::ANODE_CALIB_CURRENT), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeActivateManualcalibration(CommandsExecution::anode_calib_current), 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
@@ -231,11 +231,11 @@ void PCB349::CommandsExecution::CommandExecutionActivateManualMasmeterCalibratio
     case 2:
         // Monitor il flag della calibrazione manuale in corso. Quando si trova a zero la calibrazione è terminata 
         // E i dati di calibrazione sono disponibili sul relativo parametro
-        if (protocol.status_register.mas_manual_calibration_activated) return;
+        if (ProtocolStructure::SystemStatusRegister::mas_manual_calibration_activated) return;
 
         // Procede con la lettura del parametro di calibrazione salvato
-        protocol.parameter_register.decodeMasParamRegister(device->readParamRegister((unsigned char)ProtocolStructure::ParameterRegister::register_index::MAS_PARAM_IDX));
-        LogClass::logInFile("PCB349: CommandExecutionActivateManualMasmeterCalibrationSequence - Command Completed: Pulse =" + protocol.parameter_register.calibrated_pulses + ",Iref = " + protocol.parameter_register.calibrated_anodic_current + ",Time(10ms)="+ protocol.parameter_register.calibrated_integration_time_10ms);
+        ProtocolStructure::MasParamRegister::read();
+        LogClass::logInFile("PCB349: CommandExecutionActivateManualMasmeterCalibrationSequence - Command Completed: Pulse =" + ProtocolStructure::MasParamRegister::calibrated_pulses + ",Iref = " + ProtocolStructure::MasParamRegister::calibrated_anodic_current + ",Time(10ms)="+ ProtocolStructure::MasParamRegister::calibrated_integration_time_10ms);
 
         // Finisce quoi con il comando di lancio
         CommandsExecution::busy = false;
@@ -288,7 +288,7 @@ void PCB349::CommandsExecution::CommandExecutionActivateStarterSequence(void) {
         LogClass::logInFile("PCB349: CommandExecutionActivateStarterSequence - Case 0 - Reset Fault Procedure Started");
 
         // Invia il comando di reset fault
-        if (!device->commandNoWaitCompletion(protocol.command.encodStarterResetFaultCommand(), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterResetFaultCommand(), 30)) {
             CommandsExecution::busy = false;
             CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
             CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
@@ -329,8 +329,8 @@ void PCB349::CommandsExecution::CommandExecutionActivateStarterSequence(void) {
     case 2:
 
         // Lancia il comando di attivazione starter alla velocità richiesta
-        if (CommandsExecution::HSMODE) device->commandNoWaitCompletion(protocol.command.encodStarterHsCommand(), 30);
-        else device->commandNoWaitCompletion(protocol.command.encodStarterLsCommand(), 30);
+        if (CommandsExecution::HSMODE) device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterHsCommand(), 30);
+        else device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterLsCommand(), 30);
     
         LogClass::logInFile("PCB349: CommandExecutionActivateStarterSequence - Command Completed.");
 
@@ -357,7 +357,7 @@ void PCB349::CommandsExecution::CommandExecution2DManualExposureSequence(void) {
     switch (sequence) {
     case 0:
         // Carica I Dati del Generatore
-        if (!device->commandNoWaitCompletion(protocol.command.encodUploadGeneratorDataCommand(_EXPOSURE_PULSE_TYPE_t::EXPOSURE_MAIN_PULSE, main_pulse.dkv), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodUploadGeneratorDataCommand(_EXPOSURE_PULSE_TYPE_t::EXPOSURE_MAIN_PULSE, main_pulse.dkv), 30)) {
             CommandsExecution::result.result_code = _EXPOSURE_ERRORS_t::EXPERR_COMMAND_PREPARATION;
             CommandsExecution::result.ready = true;
             CommandsExecution::busy = false;
@@ -381,7 +381,7 @@ void PCB349::CommandsExecution::CommandExecution2DManualExposureSequence(void) {
         }
 
         // Carica I Dati del Integratore
-        if (!device->commandNoWaitCompletion(protocol.command.encodUploadIntegratorDataCommand(_EXPOSURE_PULSE_TYPE_t::EXPOSURE_MAIN_PULSE, main_pulse.dmas, main_pulse.tmo_ms/100), 30)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodUploadIntegratorDataCommand(_EXPOSURE_PULSE_TYPE_t::EXPOSURE_MAIN_PULSE, main_pulse.dmas, main_pulse.tmo_ms/100), 30)) {
             CommandsExecution::result.result_code = _EXPOSURE_ERRORS_t::EXPERR_COMMAND_PREPARATION;
             CommandsExecution::result.ready = true;
             CommandsExecution::busy = false;
@@ -406,7 +406,7 @@ void PCB349::CommandsExecution::CommandExecution2DManualExposureSequence(void) {
         }
 
         // Comando di partenza
-        if (!device->commandNoWaitCompletion(protocol.command.encodStartExposureCommand(mode, options), 200)) {
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStartExposureCommand(mode, options), 200)) {
             CommandsExecution::result.result_code = _EXPOSURE_ERRORS_t::EXPERR_COMMAND_PREPARATION;
             CommandsExecution::result.ready = true;
             CommandsExecution::busy = false;
@@ -476,7 +476,7 @@ void PCB349::runningLoop(void) {
 
    
     //	Read System Status Register
-    protocol.status_register.decodeSystemStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::SYSTEM_STATUS_IDX));
+    ProtocolStructure::SystemStatusRegister::read();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
 
@@ -485,18 +485,18 @@ void PCB349::runningLoop(void) {
     static int mas_monitor_error_level = 0;
 
     if (mas_monitoring_enable) {
-        protocol.data_register.mas_internal_monitor = true;
-        protocol.data_register.mas_monitor_with_vref = mas_monitoring_with_vref;
+        ProtocolStructure::SystemDataRegister::mas_internal_monitor = true;
+        ProtocolStructure::SystemDataRegister::mas_monitor_with_vref = mas_monitoring_with_vref;
 
         // Legge il registro di monitoraggio
-        protocol.status_register.decodeMasMonitorStatusRegister(readStatusRegister((unsigned char)ProtocolStructure::StatusRegister::register_index::MAS_MONITOR_STATUS_IDX));
-        mas_monitor_detected_current = protocol.status_register.mas_anodic_current;
+        ProtocolStructure::MasMonitorStatusRegister::read();
+        mas_monitor_detected_current = ProtocolStructure::MasMonitorStatusRegister::mas_anodic_current;
 
         // Se la modalità monitoraggio con Vref risulta attiva allora valuta l'errore percentuale
-        if ((mas_monitoring_with_vref) && (protocol.status_register.mas_vref_activated)) {
+        if ((mas_monitoring_with_vref) && (ProtocolStructure::SystemStatusRegister::mas_vref_activated)) {
 
             // Valutazione delle performances
-            mas_monitor_error_perc = ((float)protocol.status_register.mas_anodic_current - (float)mAsMonitorIReference) * 100 / (float)mAsMonitorIReference;
+            mas_monitor_error_perc = ((float)mas_monitor_detected_current - (float) mAsMonitorIReference) * 100 / (float) mAsMonitorIReference;
 
             if (mas_monitor_error_perc >= mas_monitor_error_level_3) local_mas_monitor_error_level = 3;
             else if (mas_monitor_error_perc >= mas_monitor_error_level_2) local_mas_monitor_error_level = 2;
@@ -506,7 +506,7 @@ void PCB349::runningLoop(void) {
     }
     else
     {
-        protocol.data_register.mas_internal_monitor = false;        
+        ProtocolStructure::SystemDataRegister::mas_internal_monitor = false;
         local_mas_monitor_error_level = 0;
         mas_monitor_detected_current = 0;
         mas_monitor_error_perc = 0;
@@ -537,12 +537,12 @@ void PCB349::runningLoop(void) {
     //std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
     // Write Data Registers here
-    writeDataRegister((unsigned char)ProtocolStructure::DataRegister::register_index::SYSTEM_DATA_IDX, protocol.data_register.encodeSystemDataRegister());
+    ProtocolStructure::SystemDataRegister::write();
     std::this_thread::sleep_for(std::chrono::milliseconds(10));
 
    
     // Read Starter Param Register
-    protocol.parameter_register.decodeStarterParamRegister(readParamRegister((unsigned char)ProtocolStructure::ParameterRegister::register_index::STARTER_PARAM_IDX));
+    //ProtocolStructure::StarterParamRegister::read();
    
 
     // Command execution request here: the commands can be executed only if the Auto In/Out is disabled

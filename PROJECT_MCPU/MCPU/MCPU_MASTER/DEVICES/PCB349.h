@@ -385,241 +385,59 @@ public:
 	ref class ProtocolStructure {
 	public:
 
-		ref class StatusRegister {
+		enum class status_register_index {
+			SYSTEM_STATUS_IDX = 0, //!< This is the System general data status register 
+			MAS_MONITOR_STATUS_IDX = 1, //!< This is the mAs test related status register
+			MAS_INTEGRATOR_STATUS_IDX = 2, //!< This register provides the last integration result
+			EXPOSURE_RESULT_INFO_IDX = 3, //!< This register provides the last exposure resulting iinformation
+			EXPOSURE_RESULT_PRE_PULSE_IDX = 4, //!< This register provides the last exposed pre pulse (if present)  (time and mAs)
+			EXPOSURE_RESULT_MAIN_PULSE_IDX = 5, //!< This register provides the last exposed pulse data (if present) (time and mAs)  
+			EXPOSURE_RESULT_TOMO_PULSE_IDX = 6, //!< This register provides the last exposed tomo pulse data (if present) (time and mAs)            
+			NUM_REGISTERS
+		};
+
+		enum class data_register_index {
+			SYSTEM_DATA_IDX = 0,
+			NUM_REGISTERS = 0,
+		};
+
+		enum class param_register_index {
+
+			MAS_PARAM_IDX = 0,
+			STARTER_PARAM_IDX = 1, //!< Starter parameter for timouts
+		};
+
+
+		ref class SystemStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::SYSTEM_STATUS_IDX, device);
 		public:
 
-			enum class register_index {
-				SYSTEM_STATUS_IDX = 0, //!< This is the System general data status register 
-				MAS_MONITOR_STATUS_IDX = 1, //!< This is the mAs test related status register
-				MAS_INTEGRATOR_STATUS_IDX = 2, //!< This register provides the last integration result
-				EXPOSURE_RESULT_INFO_IDX = 3, //!< This register provides the last exposure resulting iinformation
-				EXPOSURE_RESULT_PRE_IDX = 4, //!< This register provides the last exposed pre pulse (if present)  (time and mAs)
-				EXPOSURE_RESULT_PULSE_IDX = 5, //!< This register provides the last exposed pulse data (if present) (time and mAs)  
-				EXPOSURE_RESULT_TOMO_PULSE_IDX = 6, //!< This register provides the last exposed tomo pulse data (if present) (time and mAs)            
-				NUM_REGISTERS
-			};
-
-
-			static bool decodeSystemStatusRegister(Register^ sys) {
-				if (sys == nullptr) return false;
+			static void read(void) {
+				reg->read();
 
 				// mAsmeter related bits
-				mas_monitor_activated = (sys->d0 & 0x1) ? true : false;
-				mas_vref_activated = (sys->d0 & 0x2) ? true : false;
-				mas_auto_calibration_activated = (sys->d0 & 0x4) ? true : false;
-				mas_manual_calibration_activated = (sys->d0 & 0x8) ? true : false;
-				mas_integrator_activated = (sys->d0 & 0x10) ? true : false;
+				mas_monitor_activated = (reg->d0 & 0x1) ? true : false;
+				mas_vref_activated = (reg->d0 & 0x2) ? true : false;
+				mas_auto_calibration_activated = (reg->d0 & 0x4) ? true : false;
+				mas_manual_calibration_activated = (reg->d0 & 0x8) ? true : false;
+				mas_integrator_activated = (reg->d0 & 0x10) ? true : false;
 
 				// Starter Related Bits
-				starter_status = (sys->d1 & 0x7);
-				starter_fault_input = (sys->d1 & 0x8) ? true : false;
-				starter_speed_ok_input = (sys->d1 & 0x10) ? true : false;
-				starter_free_mode_output = (sys->d1 & 0x20) ? true : false;
-				starter_speed_mode_output = (sys->d1 & 0x40) ? true : false;
-				starter_run_mode_output = (sys->d1 & 0x80) ? true : false;
+				starter_status = (reg->d1 & 0x7);
+				starter_fault_input = (reg->d1 & 0x8) ? true : false;
+				starter_speed_ok_input = (reg->d1 & 0x10) ? true : false;
+				starter_free_mode_output = (reg->d1 & 0x20) ? true : false;
+				starter_speed_mode_output = (reg->d1 & 0x40) ? true : false;
+				starter_run_mode_output = (reg->d1 & 0x80) ? true : false;
 
 				// Exposure related bits
-				exposure_activated = (sys->d2 & 0x01) ? true : false;
-				exposure_request_aec = (sys->d2 & 0x2) ? true : false;
-				exposure_completed = (sys->d2 & 0x4) ? true : false;
+				exposure_activated = (reg->d2 & 0x01) ? true : false;
+				exposure_request_aec = (reg->d2 & 0x2) ? true : false;
+				exposure_completed = (reg->d2 & 0x4) ? true : false;
 
-				return true;
+				return;
 			}
-
-			Register^ encodeSystemStatusRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-				// Byte 0 of the register
-				sys->d0 = 0;
-				if (mas_monitor_activated) sys->d0 |= 1;
-				if (mas_vref_activated) sys->d0 |= 2;
-				if (mas_auto_calibration_activated) sys->d0 |= 4;
-				if (mas_manual_calibration_activated) sys->d0 |= 8;
-				if (mas_integrator_activated) sys->d0 |= 10;
-				
-
-				sys->d1 = starter_status & 0x7;
-				if (starter_fault_input) sys->d1 |= 0x8;
-				if (starter_speed_ok_input) sys->d1 |= 0x10;
-				if (starter_free_mode_output) sys->d1 |= 0x20;
-				if (starter_speed_mode_output) sys->d1 |= 0x40;
-				if (starter_run_mode_output) sys->d1 |= 0x80;
-
-				sys->d2 = 0;
-				if (exposure_activated) sys->d2 |= 0x1;
-				if (exposure_request_aec) sys->d2 |= 0x2;
-				if (exposure_completed) sys->d2 |= 0x4;
-
-				sys->d3 = 0;
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeMasMonitorStatusRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-				mas_anodic_current = (unsigned short)sys->d0 + (unsigned short)256 * sys->d1;
-				mas_counts = (unsigned short)sys->d2 + (unsigned short)256 * sys->d3;
-
-				return true;
-			}
-
-			Register^ encodeMasMonitorStatusRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = mas_anodic_current;
-				sys->d1 = mas_anodic_current >> 8;
-
-				sys->d2 = mas_counts;
-				sys->d3 = mas_counts >> 8;
-
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeMasIntegratorStatusRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-				dmas_integrated = (unsigned short)sys->d0 + (unsigned short)256 * sys->d1;
-				mas_integrated_time = (unsigned short)sys->d2 + (unsigned short)256 * sys->d3;
-
-				return true;
-			}
-
-			Register^ encodeMasIntegratorStatusRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = dmas_integrated;
-				sys->d1 = dmas_integrated >> 8;
-
-				sys->d2 = mas_integrated_time;
-				sys->d3 = mas_integrated_time >> 8;
-
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeExposureResultInfoRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				exposure_info_executed_mode = (unsigned char)sys->d0;
-				exposure_info_executed_code = (unsigned char)sys->d1;
-
-				exposure_info_pre_pulse = (sys->d2 & 0x1);
-				exposure_info_main_pulse = (sys->d2 & 0x2);
-				exposure_info_tomo_pulse = (sys->d2 & 0x4);
-				return true;
-			}
-
-			Register^ encodeExposureResultInfoRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = exposure_info_executed_mode;
-				sys->d1 = exposure_info_executed_code;
-
-				sys->d2 = 0;
-				if (exposure_info_pre_pulse) sys->d2 |= 0x1;
-				if (exposure_info_main_pulse) sys->d2 |= 0x2;
-				if (exposure_info_tomo_pulse) sys->d2 |= 0x4;
-
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeExposureResultPreRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				integrated_dmas_pre = ((unsigned short)sys->d0 + 256 * (unsigned short)sys->d1);
-				integrated_time_pre = ((unsigned short)sys->d2 + 256 * (unsigned short)sys->d3);
-
-				return true;
-			}
-
-			Register^ encodeExposureResultPreRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = (unsigned char)(integrated_dmas_pre);
-				sys->d1 = (unsigned char)(integrated_dmas_pre >> 8);
-
-				sys->d2 = (unsigned char)(integrated_time_pre);
-				sys->d3 = (unsigned char)(integrated_time_pre >> 8);
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeExposureResultMainRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				integrated_dmas_main_pulse = ((unsigned short)sys->d0 + 256 * (unsigned short)sys->d1);
-				integrated_time_main_pulse = ((unsigned short)sys->d2 + 256 * (unsigned short)sys->d3);
-
-				return true;
-			}
-
-			Register^ encodeExposureResultMainRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = (unsigned char)(integrated_dmas_main_pulse);
-				sys->d1 = (unsigned char)(integrated_dmas_main_pulse >> 8);
-
-				sys->d2 = (unsigned char)(integrated_time_main_pulse);
-				sys->d3 = (unsigned char)(integrated_time_main_pulse >> 8);
-
-				// Returns the formatted register
-				return sys;
-			}
-
-
-			static bool decodeExposureResultTomoRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				integrated_dmas_tomo = ((unsigned short)sys->d0 + 256 * (unsigned short)sys->d1);
-				integrated_time_tomo = ((unsigned short)sys->d2 + 256 * (unsigned short)sys->d3);
-
-				return true;
-			}
-
-			Register^ encodeExposureResultTomoRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				sys->d0 = (unsigned char)(integrated_dmas_tomo);
-				sys->d1 = (unsigned char)(integrated_dmas_tomo >> 8);
-
-				sys->d2 = (unsigned char)(integrated_time_tomo);
-				sys->d3 = (unsigned char)(integrated_time_tomo >> 8);
-
-				// Returns the formatted register
-				return sys;
-			}
-
 
 			// mAsmeter related parameters
 			static bool	mas_monitor_activated = false;
@@ -627,11 +445,7 @@ public:
 			static bool	mas_auto_calibration_activated = false;
 			static bool	mas_manual_calibration_activated = false;
 			static bool	mas_integrator_activated = false;
-			static unsigned short  mas_anodic_current = 0;
-			static unsigned short  mas_counts = 0;
-			static unsigned short  dmas_integrated = 0;
-			static unsigned short  mas_integrated_time = 0;
-
+		
 			// Starter related parametrs
 			static unsigned char starter_status;             //!< This is the current status of the Starter module (see \ref _STARTER_STATUS)
 			static bool starter_fault_input;                 //!< This is the status of the starter hardware fault input
@@ -644,6 +458,56 @@ public:
 			static bool exposure_activated;                  //!< The Exposure sequence is running
 			static bool exposure_request_aec;                         //!< Waiting for the AEC data
 			static bool exposure_completed;                  //!< The whole Exposure sequence is completed
+		};
+
+		ref class MasMonitorStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::MAS_MONITOR_STATUS_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				mas_anodic_current = (unsigned short)reg->d0 + (unsigned short)256 * reg->d1;
+				mas_counts = (unsigned short)reg->d2 + (unsigned short)256 * reg->d3;
+
+				return;
+			}
+
+			static unsigned short  mas_anodic_current = 0;
+			static unsigned short  mas_counts = 0;
+		};
+
+		ref class MasIntegratorStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::MAS_INTEGRATOR_STATUS_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				dmas_integrated = (unsigned short)reg->d0 + (unsigned short)256 * reg->d1;
+				mas_integrated_time = (unsigned short)reg->d2 + (unsigned short)256 * reg->d3;
+				return;
+			}
+
+			static unsigned short  dmas_integrated = 0;
+			static unsigned short  mas_integrated_time = 0;
+		};
+			
+		ref class ExposureResultInfoStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::EXPOSURE_RESULT_INFO_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				exposure_info_executed_mode = (unsigned char)reg->d0;
+				exposure_info_executed_code = (unsigned char)reg->d1;
+
+				exposure_info_pre_pulse = (reg->d2 & 0x1);
+				exposure_info_main_pulse = (reg->d2 & 0x2);
+				exposure_info_tomo_pulse = (reg->d2 & 0x4);
+				return;
+			}
 
 			// Exposure Result Info Data
 			static unsigned char exposure_info_executed_mode;       //!< This is the exposure mode
@@ -651,119 +515,136 @@ public:
 			static bool exposure_info_pre_pulse;			 //!< The Pre pulse has been executed in this exposure
 			static bool exposure_info_main_pulse;			 //!< The 2D Main pulse has been executed in this exposure
 			static bool exposure_info_tomo_pulse;			 //!< The 3D Pulses have been executed in this exposure
+			
+		};
+
+		ref class ExposureResultPreStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::EXPOSURE_RESULT_PRE_PULSE_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				integrated_dmas_pre = ((unsigned short)reg->d0 + 256 * (unsigned short)reg->d1);
+				integrated_time_pre = ((unsigned short)reg->d2 + 256 * (unsigned short)reg->d3);
+				return;
+			}
 
 			// Exposure Result Pre Pulse
 			static unsigned short integrated_dmas_pre;    //!< This is the total integrated mAs in 0.1 mAs units
 			static unsigned short  integrated_time_pre;    //!< This is the time measured for the integration in ms 
+		};
+
+		ref class ExposureResultMainPulseStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::EXPOSURE_RESULT_MAIN_PULSE_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				integrated_dmas_main_pulse = ((unsigned short)reg->d0 + 256 * (unsigned short)reg->d1);
+				integrated_time_main_pulse = ((unsigned short)reg->d2 + 256 * (unsigned short)reg->d3);
+				return;
+			}
 
 			// Exposure Result Main Pulse
 			static unsigned short integrated_dmas_main_pulse;    //!< This is the total integrated mAs in 0.1 mAs units
 			static unsigned short  integrated_time_main_pulse;    //!< This is the time measured for the integration in ms 
+		};
+
+		ref class ExposureResultTomoPulseStatusRegister {
+		private:
+			static StatusRegisterClass^ reg = gcnew StatusRegisterClass((BYTE)status_register_index::EXPOSURE_RESULT_TOMO_PULSE_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				integrated_dmas_tomo = ((unsigned short)reg->d0 + 256 * (unsigned short)reg->d1);
+				integrated_time_tomo = ((unsigned short)reg->d2 + 256 * (unsigned short)reg->d3);
+				return;
+			}
 
 			// Exposure Result Tomo Pulse
 			static unsigned short integrated_dmas_tomo;    //!< This is the total integrated mAs in 0.1 mAs units
 			static unsigned short  integrated_time_tomo;    //!< This is the (mean) pulse time measured for the integration in ms 
-
 		};
 
-
-		ref class DataRegister {
+		
+		ref class SystemDataRegister {
+		private:
+			static DataRegisterClass^ reg = gcnew DataRegisterClass((BYTE)data_register_index::SYSTEM_DATA_IDX, device);
 		public:
 
-			enum class register_index {
-				SYSTEM_DATA_IDX = 0,
-				NUM_REGISTERS = 0,
-			};
-
-			Register^ encodeSystemDataRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-
-				if (mas_internal_monitor) sys->d0 |= 0x1;
-				if (mas_monitor_with_vref) sys->d0 |= 0x2;
-
-
-				return sys;
+			static void read(void) {
+				reg->read();
+				mas_internal_monitor = (reg->d0 & 0x1) ? true : false;
+				mas_monitor_with_vref = (reg->d0 & 0x2) ? true : false;
+				return;
 			}
-
-			static bool decodeSystemDataRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				mas_internal_monitor = (sys->d0 & 0x1) ? true : false;
-				mas_monitor_with_vref = (sys->d0 & 0x2) ? true : false;
-
-				return true;
+			static void write(void) {
+				if (mas_internal_monitor) reg->d0 |= 0x1;
+				if (mas_monitor_with_vref) reg->d0 |= 0x2;
+				reg->write();
+				return;
 			}
 
 			static bool mas_internal_monitor = false;
 			static bool mas_monitor_with_vref = false;
-
 		};
 
-		ref class ParameterRegister {
+		ref class MasParamRegister {
+		private:
+			static ParamRegisterClass^ reg = gcnew ParamRegisterClass((BYTE)param_register_index::MAS_PARAM_IDX, device);
 		public:
 
-			enum class register_index {
-
-				MAS_PARAM_IDX = 0,
-				STARTER_PARAM_IDX = 1, //!< Starter parameter for timouts
-			};
-
-
-			Register^ encodeMasParamRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-				sys->d0 = calibrated_pulses;
-				sys->d1 = calibrated_pulses >> 8;
-				sys->d2 = calibrated_anodic_current;
-				sys->d3 = calibrated_integration_time_10ms;
-
-				return sys;
+			static void read(void) {
+				reg->read();
+				calibrated_pulses = (unsigned short)reg->d0 + (unsigned short)256 * reg->d1;
+				calibrated_anodic_current = reg->d2;
+				calibrated_integration_time_10ms = reg->d3;
+				return;
 			}
-
-			static bool decodeMasParamRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				calibrated_pulses = (unsigned short)sys->d0 + (unsigned short)256 * sys->d1;
-				calibrated_anodic_current = sys->d2;
-				calibrated_integration_time_10ms = sys->d3;
-				return true;
-			}
-
-			Register^ encodeStarterParamRegister(void) {
-
-				// Creates a register with all bytes set to 0
-				CanDeviceProtocol::Register^ sys = gcnew CanDeviceProtocol::Register;
-
-				sys->d0 = Starter_HS_Tmo & 0xFF;
-				sys->d1 = Starter_HS_Tmo >> 8;
-				sys->d2 = Starter_LS_Tmo & 0xFF;
-				sys->d3 = Starter_LS_Tmo >> 8;
-
-				return sys;
-			}
-
-			static bool decodeStarterParamRegister(Register^ sys) {
-				if (sys == nullptr) return false;
-
-				Starter_HS_Tmo = (unsigned short)sys->d0 + (unsigned short)256 * sys->d1;
-				Starter_LS_Tmo = (unsigned short)sys->d2 + (unsigned short)256 * sys->d3;
-
-				return true;
+			static void write(void) {
+				reg->d0 = calibrated_pulses;
+				reg->d1 = calibrated_pulses >> 8;
+				reg->d2 = calibrated_anodic_current;
+				reg->d3 = calibrated_integration_time_10ms;
+				reg->write();
+				return;
 			}
 
 			static unsigned short calibrated_pulses;
 			static unsigned char  calibrated_integration_time_10ms;
 			static unsigned char  calibrated_anodic_current;
+			
+		};
+
+		ref class StarterParamRegister {
+		private:
+			static ParamRegisterClass^ reg = gcnew ParamRegisterClass((BYTE)param_register_index::STARTER_PARAM_IDX, device);
+		public:
+
+			static void read(void) {
+				reg->read();
+				Starter_HS_Tmo = (unsigned short)reg->d0 + (unsigned short)256 * reg->d1;
+				Starter_LS_Tmo = (unsigned short)reg->d2 + (unsigned short)256 * reg->d3;
+				return;
+			}
+			static void write(void) {
+				reg->d0 = Starter_HS_Tmo & 0xFF;
+				reg->d1 = Starter_HS_Tmo >> 8;
+				reg->d2 = Starter_LS_Tmo & 0xFF;
+				reg->d3 = Starter_LS_Tmo >> 8;
+				reg->write();
+				return;
+			}
 
 			static unsigned short  Starter_HS_Tmo;
 			static unsigned short  Starter_LS_Tmo;
 
 		};
+
+		
 
 		/// <summary>
 		/// This is the Prototcol command implementation section.
@@ -811,15 +692,15 @@ public:
 			/// </summary>
 			/// <param name=""></param>
 			/// <returns></returns>
-			CanDeviceCommand^ encodeActivateAutocalibration(void) {
+			static CanDeviceCommand^ encodeActivateAutocalibration(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_MAS_AUTO_CALIBRATION, 0, 0, 0, 0);
 			}
 
-			CanDeviceCommand^ encodeActivateManualcalibration(unsigned char val) {
+			static CanDeviceCommand^ encodeActivateManualcalibration(unsigned char val) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_MAS_MANUAL_CALIBRATION, (BYTE)val, 0, 0, 0);
 			}
 
-			CanDeviceCommand^ encodeActivateIntegration(unsigned short dmas, unsigned short timeout_ms) {
+			static CanDeviceCommand^ encodeActivateIntegration(unsigned short dmas, unsigned short timeout_ms) {
 				BYTE mas_l = (dmas & 0xff);
 				BYTE mas_h = ((dmas >> 8) & 0xff);
 				BYTE t_l = (timeout_ms & 0xff);
@@ -828,41 +709,38 @@ public:
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_MAS_START_INTEGRATOR, mas_l, mas_h, t_l, t_h);
 			}
 
-			CanDeviceCommand^ encodStarterStopCommand(void) {
+			static CanDeviceCommand^ encodStarterStopCommand(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_STARTER, (BYTE)starter_commands::CMD_STARTER_STOP, 0, 0, 0);
 			}
-			CanDeviceCommand^ encodStarterHsCommand(void) {
+			static CanDeviceCommand^ encodStarterHsCommand(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_STARTER, (BYTE)starter_commands::CMD_STARTER_HS_MODE, 0, 0, 0);
 			}
-			CanDeviceCommand^ encodStarterLsCommand(void) {
+			static CanDeviceCommand^ encodStarterLsCommand(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_STARTER, (BYTE)starter_commands::CMD_STARTER_LS_MODE, 0, 0, 0);
 			}
-			CanDeviceCommand^ encodStarterResetTmoCommand(void) {
+			static CanDeviceCommand^ encodStarterResetTmoCommand(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_STARTER, (BYTE)starter_commands::CMD_STARTER_RST_TMO, 0, 0, 0);
 			}
 
-			CanDeviceCommand^ encodStarterResetFaultCommand(void) {
+			static CanDeviceCommand^ encodStarterResetFaultCommand(void) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_STARTER, (BYTE)starter_commands::CMD_STARTER_RST_FAULT, 0, 0, 0);
 			}
 
-			CanDeviceCommand^ encodUploadGeneratorDataCommand(_EXPOSURE_PULSE_TYPE_t target_pulse, unsigned short dkv) {
+			static CanDeviceCommand^ encodUploadGeneratorDataCommand(_EXPOSURE_PULSE_TYPE_t target_pulse, unsigned short dkv) {
 				BYTE options = 0;
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_EXPOSURE_GEN_DATA, (BYTE)target_pulse, (BYTE)dkv, (BYTE)(dkv >> 8), options);
 			}
 
-			CanDeviceCommand^ encodUploadIntegratorDataCommand(_EXPOSURE_PULSE_TYPE_t target_pulse, unsigned short dmas, unsigned char tmo_cms) {
+			static CanDeviceCommand^ encodUploadIntegratorDataCommand(_EXPOSURE_PULSE_TYPE_t target_pulse, unsigned short dmas, unsigned char tmo_cms) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_EXPOSURE_MAS_DATA, (BYTE)target_pulse, (BYTE)dmas, (BYTE)(dmas >> 8), tmo_cms);
 			}
-			CanDeviceCommand^ encodStartExposureCommand(_EXPOSURE_MODE_t mode, _EXPOSURE_OPTIONS_t options) {
+			static CanDeviceCommand^ encodStartExposureCommand(_EXPOSURE_MODE_t mode, _EXPOSURE_OPTIONS_t options) {
 				return gcnew CanDeviceCommand((unsigned char)command_index::CMD_EXPOSURE_START, (BYTE)mode, (BYTE)options, 0, 0);
 			}
 
 		};
 
-		static StatusRegister status_register;
-		static DataRegister data_register;
-		static ParameterRegister parameter_register;
-		static Commands command;
+		
 	};
 	
 
@@ -954,7 +832,7 @@ public:
 		static bool HSMODE; //!< This is the Starter Activation Mode: true = HS, false = LS
 
 		// Dati mAsmetro
-		static unsigned char ANODE_CALIB_CURRENT;	//!< This is the anodic current used to calibrate the mAsmeter in Manual mode
+		static unsigned char anode_calib_current;	//!< This is the anodic current used to calibrate the mAsmeter in Manual mode
 		static unsigned short manual_integrator_dmas;//!< This is the mAs to be integrated during the manual integration procedure
 		static unsigned short manual_integrator_tmo;//!< This is the integration timeout
 		static bool manual_integrator_use_vref;		//!< The Manual Integrator will use the Vref
@@ -1146,7 +1024,7 @@ public:
 
 		// Invia il comando di reset fault
 		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_NONE;
-		return device->commandNoWaitCompletion(protocol.command.encodStarterStopCommand(), 30);
+		return device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterStopCommand(), 30);
 	}
 
 	/// <summary>
@@ -1181,7 +1059,7 @@ public:
 
 		// Invia il comando di reset fault
 		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_NONE;
-		return device->commandNoWaitCompletion(protocol.command.encodStarterResetFaultCommand(), 30);
+		return device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterResetFaultCommand(), 30);
 
 	}
 
@@ -1209,7 +1087,7 @@ public:
 
 		// Invia il comando di reset fault
 		CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_NONE;
-		return device->commandNoWaitCompletion(protocol.command.encodStarterResetTmoCommand(), 30);
+		return device->commandNoWaitCompletion(ProtocolStructure::Commands::encodStarterResetTmoCommand(), 30);
 
 	}
 
@@ -1222,7 +1100,7 @@ public:
 	/// The current starter status is returned of _STARTER_STATUS_t type.
 	/// See the description of the data type for details.
 	/// </returns>
-	static _STARTER_STATUS_t StarterGetStatus(void) { return (_STARTER_STATUS_t)  protocol.status_register.starter_status; }
+	static _STARTER_STATUS_t StarterGetStatus(void) { return (_STARTER_STATUS_t) ProtocolStructure::SystemStatusRegister::starter_status; }
 
 
 
@@ -1256,7 +1134,7 @@ public:
 		}
 
 		// Imposta la corrente di calibrazione
-		CommandsExecution::ANODE_CALIB_CURRENT = anode_current_ma;
+		CommandsExecution::anode_calib_current = anode_current_ma;
 
 		// Inizializzazione sequenze
 		CommandsExecution::command_request = CommandsExecution::command_request_index::ACTIVATE_MANUAL_MAS_CALIBRATION;
