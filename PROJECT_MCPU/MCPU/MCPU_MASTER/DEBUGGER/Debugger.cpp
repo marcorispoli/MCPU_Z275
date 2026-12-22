@@ -645,12 +645,158 @@ void DebuggerCLI::handleGeneratorCommands(System::String^ cmd) {
 		return;
 	}
 
+	if (cmd->Contains("FILAMENT_DETECTION")) {
+		if (cmd->Contains("?")) {
+			stringa = "Activates the filament detection process.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentDetection()) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+	if (cmd->Contains("FILAMENT_SELECT_AS")) {
+		if (cmd->Contains("?")) {
+			stringa = "Selecs the AS Focus.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentSelection(PCB336::filament_selection::FILAMENT_AS, true)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+	if (cmd->Contains("FILAMENT_SELECT_AL")) {
+		if (cmd->Contains("?")) {
+			stringa = "Selecs the AL Focus.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentSelection(PCB336::filament_selection::FILAMENT_AL, true)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+	if (cmd->Contains("FILAMENT_SELECT_BS")) {
+		if (cmd->Contains("?")) {
+			stringa = "Selecs the BS Focus.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentSelection(PCB336::filament_selection::FILAMENT_BS, true)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+	if (cmd->Contains("FILAMENT_SELECT_BL")) {
+		if (cmd->Contains("?")) {
+			stringa = "Selecs the BL Focus.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentSelection(PCB336::filament_selection::FILAMENT_BL, true)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+
+	if (cmd->Contains("FILAMENT_SET_4A")) {
+		if (cmd->Contains("?")) {
+			stringa = "Sets 4A RMS  On the selected filament for 5 seconds\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (PCB336::GetCommandSequenceStatus() == PCB336::CommandsExecution::sequence_activation_status::SEQUENCE_RUNNING) {
+			stringa = "Device BUSY, The module is executing a command.\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		if (!PCB336::ActivateFilamentTarget(4000, 5000)) {
+			stringa = "The command cannot be executed. See the gantry log\n\r";
+			send(System::Text::Encoding::Unicode->GetBytes(stringa));
+			return;
+		}
+
+		stringa = "Command executing ... see the gantry log for the results\n\r";
+		send(System::Text::Encoding::Unicode->GetBytes(stringa));
+		return;
+	}
+
+
 
 	// Shows the list of available commands if no valid command is detedcted
 	System::String^ lista;
-	lista = " -> RESET - reset Board\n\r";
+	lista = " GENERATOR RELATED DEBUG COMMANDS\n\r";
 
-	lista = "\n\r Starter Related Commands:\n\r";
+	lista += "\n\r Starter Related Commands:\n\r";
 	lista += " -> STARTER_HS			- Starter Activation in HS mode\n\r";
 	lista += " -> STARTER_LS			- Starter Activation in LS mode\n\r";
 	lista += " -> STARTER_STOP			- The Starter rotation is terminated\n\r";
@@ -658,9 +804,17 @@ void DebuggerCLI::handleGeneratorCommands(System::String^ cmd) {
 	lista += " -> STARTER_RESET_TMO		- Reset the internal keeping timer \n\r";
 	lista += " -> STARTER_STATUS		- Shows the current STarter INternal Status\n\r";
 
-	lista = "\n\r Masmeter Related Commands:\n\r";
+	lista += "\n\r Masmeter Related Commands:\n\r";
 	lista += " -> MASMETER_CALIBRATION_INTERNAL - Activates the mAsmeter calibration with the use of the intermal Vref\n\r";
 	
+	lista += "\n\r Filament Related Commands:\n\r";
+	lista += " -> FILAMENT_DETECTION - Activates the filament detection process\n\r";
+	lista += " -> FILAMENT_SELECT_AS - Selecs the AS Focus\n\r";
+	lista += " -> FILAMENT_SELECT_AL - Selecs the AL Focus\n\r";
+	lista += " -> FILAMENT_SELECT_BS - Selecs the BS Focus\n\r";
+	lista += " -> FILAMENT_SELECT_BL - Selecs the BL Focus\n\r";
+	lista += " -> FILAMENT_SET_4A	 - Sets 4A RMS  \n\r";
+
 	send(System::Text::Encoding::Unicode->GetBytes(lista));
 	return;
 
