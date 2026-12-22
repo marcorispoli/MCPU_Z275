@@ -165,6 +165,71 @@ void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSelectionSequen
 
 void  PCB336::CommandsExecution::CommandExecutionActivateFilamentTargetSequence(void) {
 
+    System::String^ command_str = "PCB336: CommandExecutionActivateFilamentTargetSequence";
+
+    switch (sequence) {
+
+    case 0:
+
+        LogClass::logInFile(command_str + " - Command Activation");
+
+        // Invia il comando di attivazione dell'integratore
+        if (!device->commandNoWaitCompletion(ProtocolStructure::Commands::encodeFilamentSetTargetCurrent(CommandsExecution::current_ma, CommandsExecution::tmo_ms), 30)) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            LogClass::logInFile(command_str + " - Case 0 - Command Activation Failed.");
+            return;
+        }
+
+        sequence = 1;
+        return;
+
+    case 1:
+        if (device->isCommandError()) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            LogClass::logInFile(command_str + " - Case 1 - Command Activation Rejected.");
+            return;
+        }
+
+        sequence = 2;
+        return;
+
+    case 2:
+        if (ProtocolStructure::SystemStatusRegister::activity == filament_activities::FILSTAT_PROCESSING) return;
+
+        // Finisce in error
+        if (ProtocolStructure::SystemStatusRegister::activity == filament_activities::FILSTAT_OFF) {
+            CommandsExecution::busy = false;
+            CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+            CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+            LogClass::logInFile(command_str + " - Case 2 - Activation failed.");
+            return;
+
+        }
+
+        LogClass::logInFile(command_str + " - Filment Activated.");
+
+
+        // Finisce quoi con il comando di lancio
+        CommandsExecution::busy = false;
+        CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_SUCCESS;
+        CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+        return;
+    }
+
+
+    // Sequenza non gestita. Bug software
+    CommandsExecution::busy = false;
+    CommandsExecution::command_status = CommandsExecution::sequence_activation_status::SEQUENCE_ERROR;
+    CommandsExecution::command_request = CommandsExecution::command_request_index::NO_COMMAND;
+    LogClass::logInFile(command_str + " - Invalid Sequence Code.");
+    return;
+
+
+
 }
 void  PCB336::CommandsExecution::CommandExecutionActivateFilamentSyncSequence(void) {
 

@@ -328,6 +328,7 @@ public:
         XRAY_FILTER_ERROR,          //!< Error in selecting the filter for the exposure
         XRAY_TUBE_TEMPERATURE,      //!< Error the Tube is in fault condition
         XRAY_INVALID_PROCEDURE,     //!< Error non defined procedure has been requested
+        XRAY_ACTIVATION_REJECTED_COMMAND,     //!< The activation command to the PCB349 board cannot be executed
 
     };
 
